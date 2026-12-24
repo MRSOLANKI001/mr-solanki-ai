@@ -1,0 +1,363 @@
+package com.mrsolankiai.overlay
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.IBinder
+import android.provider.Settings
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.webkit.PermissionRequest
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import kotlin.math.abs
+
+class OverlayService : Service() {
+
+    private lateinit var windowManager: WindowManager
+    private var bubbleView: View? = null
+    private var panelView: View? = null
+    private var miniWebView: WebView? = null
+    private lateinit var bubbleParams: WindowManager.LayoutParams
+    private lateinit var panelParams: WindowManager.LayoutParams
+    private var isPanelOpen = false
+
+    override fun onCreate() {
+        super.onCreate()
+        windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        startForegroundNotification()
+        if (Settings.canDrawOverlays(this)) {
+            createBubbleView()
+            createPanelView()
+        } else {
+            stopSelf()
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == AppConfig.ACTION_STOP_OVERLAY) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        return START_STICKY
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun startForegroundNotification() {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channel = NotificationChannel(
+            AppConfig.NOTIFICATION_CHANNEL_ID,
+            "Floating AI Bubble",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "Keeps MR SOLANKI AI floating over other apps"
+        }
+        manager.createNotificationChannel(channel)
+
+        val openAppIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val stopIntent = PendingIntent.getService(
+            this,
+            1,
+            Intent(this, OverlayService::class.java).apply { action = AppConfig.ACTION_STOP_OVERLAY },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification: Notification = NotificationCompat.Builder(this, AppConfig.NOTIFICATION_CHANNEL_ID)
+            .setContentTitle("MR SOLANKI AI is floating")
+            .setContentText("Tap the golden AI bubble anytime over other apps")
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentIntent(openAppIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopIntent)
+            .setOngoing(true)
+            .build()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                AppConfig.NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(AppConfig.NOTIFICATION_ID, notification)
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun createBubbleView() {
+        val size = dp(56)
+        bubbleParams = WindowManager.LayoutParams(
+            size,
+            size,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = resources.displayMetrics.widthPixels - size - dp(12)
+            y = (resources.displayMetrics.heightPixels * 0.55f).toInt()
+        }
+
+        val bubble = TextView(this).apply {
+            text = "AI"
+            gravity = Gravity.CENTER
+            textSize = 15f
+            setTextColor(Color.parseColor("#F4DE96"))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#0B152C"))
+                setStroke(dp(2), Color.parseColor("#E5C158"))
+            }
+            elevation = dp(10).toFloat()
+        }
+
+        var initialX = 0
+        var initialY = 0
+        var touchX = 0f
+        var touchY = 0f
+        var moved = false
+
+        bubble.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    initialX = bubbleParams.x
+                    initialY = bubbleParams.y
+                    touchX = event.rawX
+                    touchY = event.rawY
+                    moved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (event.rawX - touchX).toInt()
+                    val dy = (event.rawY - touchY).toInt()
+                    if (abs(dx) > 8 || abs(dy) > 8) moved = true
+                    bubbleParams.x = (initialX + dx).coerceIn(
+                        0,
+                        resources.displayMetrics.widthPixels - size
+                    )
+                    bubbleParams.y = (initialY + dy).coerceIn(
+                        dp(24),
+                        resources.displayMetrics.heightPixels - size - dp(40)
+                    )
+                    windowManager.updateViewLayout(bubble, bubbleParams)
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!moved) togglePanel()
+                    true
+                }
+                else -> false
+            }
+        }
+
+        bubbleView = bubble
+        windowManager.addView(bubble, bubbleParams)
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createPanelView() {
+        val width = (resources.displayMetrics.widthPixels * 0.88f).toInt().coerceAtMost(dp(340))
+        val height = (resources.displayMetrics.heightPixels * 0.56f).toInt().coerceAtMost(dp(480))
+
+        panelParams = WindowManager.LayoutParams(
+            width,
+            height,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = dp(12)
+            y = dp(76)
+        }
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#0B152C"))
+                setStroke(dp(1), Color.parseColor("#E5C158"))
+                cornerRadius = dp(16).toFloat()
+            }
+            clipToOutline = true
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.parseColor("#060D1F"))
+            setPadding(dp(12), dp(8), dp(8), dp(8))
+        }
+
+        val title = TextView(this).apply {
+            text = "MR SOLANKI AI"
+            setTextColor(Color.parseColor("#F4DE96"))
+            textSize = 12.5f
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        val minBtn = TextView(this).apply {
+            text = "  –  "
+            setTextColor(Color.parseColor("#CBD5E1"))
+            textSize = 16f
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setOnClickListener { togglePanel(false) }
+        }
+
+        val closeBtn = TextView(this).apply {
+            text = "  ×  "
+            setTextColor(Color.parseColor("#FCA5A5"))
+            textSize = 16f
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setOnClickListener { stopSelf() }
+        }
+
+        header.addView(title)
+        header.addView(minBtn)
+        header.addView(closeBtn)
+
+        val webWrap = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        }
+
+        val web = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = false
+
+            webChromeClient = object : WebChromeClient() {
+                override fun onPermissionRequest(request: PermissionRequest) {
+                    val reqHost = request.origin.host.orEmpty().lowercase()
+                    val wantsAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                    val hasMic = ContextCompat.checkSelfPermission(
+                        this@OverlayService,
+                        Manifest.permission.RECORD_AUDIO
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (wantsAudio && hasMic && reqHost == AppConfig.APP_HOST) {
+                        request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                    } else {
+                        request.deny()
+                    }
+                }
+            }
+
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): Boolean {
+                    val uri = request?.url ?: return false
+                    return launchOutsideOverlay(uri)
+                }
+            }
+
+            loadUrl(AppConfig.APP_URL)
+        }
+
+        miniWebView = web
+        webWrap.addView(web)
+        container.addView(header)
+        container.addView(webWrap)
+
+        panelView = container
+    }
+
+    private fun togglePanel(forceOpen: Boolean? = null) {
+        val next = forceOpen ?: !isPanelOpen
+        if (next == isPanelOpen) return
+        isPanelOpen = next
+        val panel = panelView ?: return
+        if (isPanelOpen) {
+            windowManager.addView(panel, panelParams)
+            bubbleView?.visibility = View.GONE
+        } else {
+            try {
+                windowManager.removeView(panel)
+            } catch (_: IllegalArgumentException) {
+            }
+            bubbleView?.visibility = View.VISIBLE
+        }
+    }
+
+    private fun launchOutsideOverlay(uri: Uri): Boolean {
+        val scheme = uri.scheme.orEmpty().lowercase()
+        val host = uri.host.orEmpty().lowercase()
+        if ((scheme == "https" || scheme == "http") && host == AppConfig.APP_HOST) {
+            return false
+        }
+        // Collapse panel back to the golden bubble so user immediately sees YouTube/WhatsApp
+        togglePanel(false)
+        return try {
+            val intent = if (scheme == "intent") {
+                Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME)
+            } else {
+                Intent(Intent.ACTION_VIEW, uri)
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            val fallback = uri.getQueryParameter("browser_fallback_url")
+            if (!fallback.isNullOrBlank()) {
+                try {
+                    startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse(fallback))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                } catch (_: ActivityNotFoundException) {
+                }
+            }
+            true
+        }
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    override fun onDestroy() {
+        try {
+            panelView?.let { if (it.isAttachedToWindow) windowManager.removeView(it) }
+        } catch (_: Exception) {
+        }
+        try {
+            bubbleView?.let { if (it.isAttachedToWindow) windowManager.removeView(it) }
+        } catch (_: Exception) {
+        }
+        miniWebView?.destroy()
+        miniWebView = null
+        super.onDestroy()
+    }
+}

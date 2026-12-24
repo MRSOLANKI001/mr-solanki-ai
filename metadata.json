@@ -1,0 +1,6 @@
+{
+  "name": "MR SOLANKI AI",
+  "description": "A dark-blue and gold Voice AI Chat web app with 4-digit PIN lock, Gujarati, Hindi, and English voice input, text-to-speech playback, custom branding settings, and local chat history.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
