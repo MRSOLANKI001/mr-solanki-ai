@@ -54,15 +54,57 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
-      - name: Build Debug APK
-        working-directory: android-overlay-starter
-        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Prepare Release Keystore
+        shell: bash
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          KS_FILE="/tmp/mr-solanki-release.jks"
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASS" ]; then
+            echo "Using permanent release keystore from GitHub Secrets."
+            echo "$KS_B64" | base64 --decode > "$KS_FILE"
+            echo "RELEASE_STORE_FILE=$KS_FILE" >> "$GITHUB_ENV"
+            echo "RELEASE_STORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
+          else
+            echo "Permanent keystore secrets not set — generating signed RSA-4096 release key for this build."
+            GEN_PASS="$(openssl rand -hex 24)"
+            echo "::add-mask::$GEN_PASS"
+            keytool -genkeypair -v \
+              -keystore "$KS_FILE" \
+              -alias "mrsolankiai" \
+              -keyalg RSA \
+              -keysize 4096 \
+              -validity 10000 \
+              -storepass "$GEN_PASS" \
+              -keypass "$GEN_PASS" \
+              -dname "CN=MR SOLANKI AI, OU=Mobile App, O=MR SOLANKI AI, L=Gujarat, S=Gujarat, C=IN"
+            echo "RELEASE_STORE_FILE=$KS_FILE" >> "$GITHUB_ENV"
+            echo "RELEASE_STORE_PASSWORD=$GEN_PASS" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_ALIAS=mrsolankiai" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_PASSWORD=$GEN_PASS" >> "$GITHUB_ENV"
+          fi
 
-      - name: Prepare named APK file
+      - name: Build Signed Release APK
+        working-directory: android-overlay-starter
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Verify APK Signature & Prepare Named File
         shell: bash
         run: |
-          cp android-overlay-starter/app/build/outputs/apk/debug/app-debug.apk MR-SOLANKI-AI.apk
+          APK_OUT="android-overlay-starter/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_OUT" ]; then
+            echo "Release APK not found at $APK_OUT"
+            exit 1
+          fi
+          cp "$APK_OUT" MR-SOLANKI-AI.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs MR-SOLANKI-AI.apk
           ls -lh MR-SOLANKI-AI.apk
+          rm -f /tmp/mr-solanki-release.jks
 
       - name: Upload downloadable APK artifact
         uses: actions/upload-artifact@v4
@@ -76,24 +118,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          NOTES="MR SOLANKI AI v2.0.0 — Floating Bubble Android APK
+          NOTES="MR SOLANKI AI v2.1.0 — Signed Release Floating Bubble APK
 
-          What's New in v2.0.0:
-          - 7 Royal 3D Adaptive Festival Launcher Icons (Default, Diwali, Navratri, Uttarayan, Holi, Christmas, Tricolor)
-          - Royal golden shield emblem in Floating Bubble, Panel Header & Top Bar + custom notification icon
-          - Excel / CSV file picker support inside the APK WebView
-          - Smart Back-button navigation & main-frame offline auto-retry shield (ignores third-party/ad resource errors)
-          - Live Voice AI (Gujarati, Hindi, English) floating over YouTube, WhatsApp & any app
+          Security & Upgrades in v2.1.0:
+          - Properly signed Release build (isDebuggable=false, RSA-4096 V1+V2 signing) — replaces debug APK
+          - Hardened AndroidManifest (allowBackup=false, HTTPS-only network security config, MainActivity exported=false)
+          - Hardened WebView (file:// disabled, content:// enabled for Excel/CSV uploads, mixed content blocked)
+          - 7 Royal 3D Adaptive Festival Launcher Icons + golden shield bubble/panel/header emblem
+          - Smart Back-button navigation & main-frame offline auto-retry shield
 
           How to install:
           1. Download MR-SOLANKI-AI.apk on your Android phone
           2. Tap the file -> allow 'Install unknown apps' if prompted
-          3. Tap 'More details -> Install anyway' if Play Protect asks
+          3. On Vivo/iQOO/Oppo/Xiaomi if 'Risk detected' appears: tap 'Risk details' -> 'Install anyway'. On Play Protect: tap 'More details' -> 'Install anyway'. (Direct APKs outside Play Store always trigger a standard sideload notice.)
           4. Open app -> tap 'Allow & Start' -> grant Microphone, Notifications & Display over other apps"
 
           if gh release view latest-apk >/dev/null 2>&1; then
             gh release upload latest-apk MR-SOLANKI-AI.apk --clobber
-            gh release edit latest-apk --title "MR SOLANKI AI v2.0.0 — Android Floating Bubble APK" --notes "$NOTES"
+            gh release edit latest-apk --title "MR SOLANKI AI v2.1.0 — Signed Release Android APK" --notes "$NOTES"
           else
-            gh release create latest-apk MR-SOLANKI-AI.apk --title "MR SOLANKI AI v2.0.0 — Android Floating Bubble APK" --notes "$NOTES" --latest
+            gh release create latest-apk MR-SOLANKI-AI.apk --title "MR SOLANKI AI v2.1.0 — Signed Release Android APK" --notes "$NOTES" --latest
           fi
