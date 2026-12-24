@@ -1461,7 +1461,12 @@ async function startServer() {
   app.use(express.json({ limit: '12mb' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ ok: true });
+    res.json({
+      ok: true,
+      version: '2026.12.24',
+      uptimeSec: Math.round(process.uptime()),
+      timestamp: Date.now(),
+    });
   });
 
   // WhatsApp Business Cloud API Background Auto-Sender (server-side secrets only)

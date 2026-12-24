@@ -45,6 +45,14 @@ import {
   buildApkSharePageUrl,
   getApkInstallGuide,
 } from '../utils/apkDistribution';
+import {
+  buildOwnerHealthReport,
+  clearIncidents,
+  loadIncidents,
+  summarizeIncidentHealth,
+  type AppIncident,
+  type ServerHealthSnapshot,
+} from '../utils/selfHealing';
 
 export interface GoogleAccountProfile {
   displayName: string | null;
@@ -147,6 +155,39 @@ export function SettingsModal({
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [copiedApkShare, setCopiedApkShare] = useState(false);
   const apkGuide = getApkInstallGuide(language);
+
+  // Owner-only health & auto-recovery report state
+  const [incidents, setIncidents] = useState<AppIncident[]>(() =>
+    isOwner ? loadIncidents() : []
+  );
+  const [serverHealth, setServerHealth] = useState<ServerHealthSnapshot | null>(null);
+  const [isCheckingHealth, setIsCheckingHealth] = useState(false);
+  const [copiedHealthReport, setCopiedHealthReport] = useState(false);
+
+  const handleCheckServerHealth = async () => {
+    setIsCheckingHealth(true);
+    try {
+      const res = await fetch('/api/health', { cache: 'no-store' });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        version?: string;
+        uptimeSec?: number;
+        timestamp?: number;
+      } | null;
+      setServerHealth({
+        ok: res.ok && Boolean(data?.ok),
+        version: data?.version,
+        uptimeSec: data?.uptimeSec,
+        timestamp: data?.timestamp,
+        checkedAt: Date.now(),
+      });
+    } catch {
+      setServerHealth({ ok: false, checkedAt: Date.now() });
+    } finally {
+      setIncidents(loadIncidents());
+      setIsCheckingHealth(false);
+    }
+  };
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -1021,6 +1062,121 @@ export function SettingsModal({
             </section>
 
             <hr className="border-[#D4AF37]/14" />
+
+            {/* Owner-Only Auto-Recovery, Third-Party Shield & Updates Report */}
+            {isOwner && (() => {
+              const healthSummary = summarizeIncidentHealth(incidents);
+              return (
+                <>
+                  <section className="space-y-3" data-testid="owner-health-section">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-semibold text-[#F4F6FA] flex items-center gap-1.5">
+                          <ShieldCheck className="w-4 h-4 text-[#E5C158]" aria-hidden="true" />
+                          <span>Owner Health &amp; Auto-Recovery</span>
+                        </h3>
+                        <p className="text-[11px] text-[#94A3B8] mt-0.5">
+                          Auto crash recovery, third-party script error shield &amp; silent PWA updates are active.
+                        </p>
+                      </div>
+                      <span className="shrink-0 px-2 py-0.5 rounded-md bg-[#D4AF37]/20 border border-[#E5C158]/40 text-[10px] font-semibold text-[#F4DE96]">
+                        Owner Only
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 text-center">
+                      <div className="rounded-xl bg-[#060D1F] border border-[#1E325D] p-2.5">
+                        <p className="text-base font-bold text-[#F4F6FA] tabular-nums">
+                          {healthSummary.totalRealErrors}
+                        </p>
+                        <p className="text-[10px] text-[#94A3B8]">Open Errors</p>
+                      </div>
+                      <div className="rounded-xl bg-[#060D1F] border border-[#1E325D] p-2.5">
+                        <p className="text-base font-bold text-emerald-300 tabular-nums">
+                          {healthSummary.autoRecoveredCount}
+                        </p>
+                        <p className="text-[10px] text-[#94A3B8]">Auto-Healed</p>
+                      </div>
+                      <div className="rounded-xl bg-[#060D1F] border border-[#1E325D] p-2.5">
+                        <p className="text-base font-bold text-[#F4DE96] tabular-nums">
+                          {healthSummary.thirdPartyBlockedCount}
+                        </p>
+                        <p className="text-[10px] text-[#94A3B8]">3rd-Party Shield</p>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl bg-[#060D1F] border border-[#1E325D] p-3 space-y-1.5 text-[11px] text-[#CBD5E1]">
+                      {serverHealth && (
+                        <p className="font-semibold text-[#F4DE96]">
+                          Server: {serverHealth.ok ? 'Online' : 'Offline'}
+                          {serverHealth.version ? ` · v${serverHealth.version}` : ''}
+                        </p>
+                      )}
+                      {healthSummary.recommendations.map((rec, i) => (
+                        <p key={i} className="leading-snug">
+                          • {rec}
+                        </p>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={isCheckingHealth}
+                        onClick={() => void handleCheckServerHealth()}
+                        className="min-h-[38px] px-3 rounded-xl bg-[#13254B] border border-[#D4AF37]/35 text-xs font-semibold text-[#F4DE96] hover:bg-[#19305E] whitespace-nowrap disabled:opacity-55"
+                      >
+                        {isCheckingHealth ? 'Checking...' : 'Check Health'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const report = buildOwnerHealthReport(
+                            appName || DEFAULT_APP_NAME,
+                            incidents,
+                            serverHealth
+                          );
+                          void navigator.clipboard
+                            ?.writeText(report)
+                            .then(() => {
+                              setCopiedHealthReport(true);
+                              window.setTimeout(() => setCopiedHealthReport(false), 2000);
+                            })
+                            .catch(() => {});
+                        }}
+                        className="min-h-[38px] px-3 rounded-xl border border-[#24396B] bg-[#060D1F] text-xs font-medium text-[#CBD5E1] hover:text-[#F4DE96] inline-flex items-center gap-1.5 whitespace-nowrap"
+                      >
+                        {copiedHealthReport ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                            <span>Report Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5 text-[#E5C158]" aria-hidden="true" />
+                            <span>Copy Report</span>
+                          </>
+                        )}
+                      </button>
+                      {incidents.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            clearIncidents();
+                            setIncidents([]);
+                          }}
+                          className="min-h-[38px] px-3 rounded-xl border border-[#24396B] text-xs text-[#94A3B8] hover:text-rose-200 hover:border-rose-400/40 whitespace-nowrap"
+                        >
+                          Clear Log
+                        </button>
+                      )}
+                    </div>
+                  </section>
+
+                  <hr className="border-[#D4AF37]/14" />
+                </>
+              );
+            })()}
 
             {/* Section 6: Local Storage Management */}
             <section className="flex items-center justify-between gap-4">

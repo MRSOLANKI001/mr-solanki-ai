@@ -2,12 +2,21 @@ import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
+import {
+  attemptOneTimeChunkRecovery,
+  installGlobalSelfHealingHandlers,
+} from './utils/selfHealing.ts';
 import './index.css';
 
-// Auto-recover if a stale cached PWA attempts to preload an outdated asset chunk
+// Shield users from third-party script/extension noise & record real errors for Owner
+installGlobalSelfHealingHandlers();
+
+// Auto-recover (loop-guarded) if a stale cached PWA attempts to preload an outdated asset chunk
 window.addEventListener('vite:preloadError', (event) => {
   event.preventDefault();
-  window.location.reload();
+  if (!attemptOneTimeChunkRecovery('vite:preloadError dynamic chunk')) {
+    window.location.reload();
+  }
 });
 
 if ('serviceWorker' in navigator) {
