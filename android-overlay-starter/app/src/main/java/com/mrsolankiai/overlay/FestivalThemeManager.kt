@@ -113,6 +113,18 @@ object FestivalThemeManager {
         return THEMES[id] ?: THEMES.getValue("default")
     }
 
+    fun getActiveFestivalMipmapRes(calendar: Calendar = Calendar.getInstance()): Int {
+        return when (getActiveFestival(calendar).aliasName) {
+            "DiwaliAlias" -> R.mipmap.ic_launcher_diwali
+            "NavratriAlias" -> R.mipmap.ic_launcher_navratri
+            "UttarayanAlias" -> R.mipmap.ic_launcher_uttarayan
+            "HoliAlias" -> R.mipmap.ic_launcher_holi
+            "ChristmasAlias" -> R.mipmap.ic_launcher_christmas
+            "TricolorAlias" -> R.mipmap.ic_launcher_tricolor
+            else -> R.mipmap.ic_launcher_default
+        }
+    }
+
     /**
      * Switches the installed APK's Home Screen launcher icon among the 7 bundled
      * <activity-alias> entries using PackageManager without reinstalling.

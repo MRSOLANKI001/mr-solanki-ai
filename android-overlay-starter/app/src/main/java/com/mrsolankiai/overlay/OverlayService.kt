@@ -30,6 +30,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
@@ -97,7 +98,7 @@ class OverlayService : Service() {
         val notification: Notification = NotificationCompat.Builder(this, AppConfig.NOTIFICATION_CHANNEL_ID)
             .setContentTitle("MR SOLANKI AI is floating")
             .setContentText("Tap the golden AI bubble anytime over other apps")
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setSmallIcon(R.drawable.ic_stat_solanki)
             .setContentIntent(openAppIntent)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopIntent)
             .setOngoing(true)
@@ -131,18 +132,25 @@ class OverlayService : Service() {
         }
 
         val festival = FestivalThemeManager.getActiveFestival()
-        val bubble = TextView(this).apply {
-            text = "AI"
-            gravity = Gravity.CENTER
-            textSize = 15f
-            setTextColor(Color.parseColor(festival.accentLightHex))
+        val bubble = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.parseColor(festival.surfaceHex))
                 setStroke(dp(2), Color.parseColor(festival.accentHex))
             }
-            elevation = dp(10).toFloat()
+            elevation = dp(12).toFloat()
+            clipToOutline = true
         }
+
+        val bubbleIcon = ImageView(this).apply {
+            setImageResource(FestivalThemeManager.getActiveFestivalMipmapRes())
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        bubble.addView(bubbleIcon)
 
         var initialX = 0
         var initialY = 0

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_default_bg">#010E20</color>
+    <color name="ic_launcher_diwali_bg">#16020B</color>
+    <color name="ic_launcher_navratri_bg">#170116</color>
+    <color name="ic_launcher_uttarayan_bg">#011329</color>
+    <color name="ic_launcher_holi_bg">#0B0827</color>
+    <color name="ic_launcher_christmas_bg">#001812</color>
+    <color name="ic_launcher_tricolor_bg">#020F20</color>
+</resources>

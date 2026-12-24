@@ -19,6 +19,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -120,6 +121,21 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        val logoIcon = ImageView(this).apply {
+            setImageResource(FestivalThemeManager.getActiveFestivalMipmapRes())
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply {
+                rightMargin = dp(10)
+            }
+            background = GradientDrawable().apply {
+                setColor(bgColor)
+                setStroke(dp(1), accentColor)
+                cornerRadius = dp(9).toFloat()
+            }
+            clipToOutline = true
+        }
+
+        bar.addView(logoIcon)
         bar.addView(statusText)
         bar.addView(toggleBubbleButton)
         bar.addView(stopButton)
