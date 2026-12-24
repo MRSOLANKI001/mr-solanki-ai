@@ -10,19 +10,27 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.PermissionRequest
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -32,6 +40,31 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusText: TextView
     private lateinit var toggleBubbleButton: Button
     private lateinit var webView: WebView
+    private lateinit var offlineOverlay: LinearLayout
+    private lateinit var activeFestivalName: String
+
+    private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
+    private var autoRetryUsed = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val autoRetryRunnable = Runnable {
+        if (!isFinishing && !isDestroyed) {
+            webView.loadUrl(AppConfig.APP_URL)
+        }
+    }
+
+    private val fileChooserLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val callback = fileUploadCallback
+        fileUploadCallback = null
+        if (callback == null) return@registerForActivityResult
+        if (result.resultCode == RESULT_OK) {
+            val uris = WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
+            callback.onReceiveValue(uris)
+        } else {
+            callback.onReceiveValue(null)
+        }
+    }
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -53,11 +86,18 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         val festival = FestivalThemeManager.getActiveFestival()
+        activeFestivalName = festival.name
         FestivalThemeManager.applyLauncherIconForToday(this)
         val bgColor = Color.parseColor(festival.bgHex)
         val surfaceColor = Color.parseColor(festival.surfaceHex)
         val accentColor = Color.parseColor(festival.accentHex)
         val accentLightColor = Color.parseColor(festival.accentLightHex)
+
+        @Suppress("DEPRECATION")
+        run {
+            window.statusBarColor = surfaceColor
+            window.navigationBarColor = bgColor
+        }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -76,12 +116,28 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
 
-        statusText = TextView(this).apply {
-            text = "MR SOLANKI AI"
-            setTextColor(accentLightColor)
-            textSize = 13f
+        val titleStack = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
+
+        val brandTitle = TextView(this).apply {
+            text = "MR SOLANKI AI"
+            setTextColor(accentLightColor)
+            textSize = 13.5f
+            paint.isFakeBoldText = true
+            maxLines = 1
+        }
+
+        statusText = TextView(this).apply {
+            text = "Tap Start to Allow Overlay"
+            setTextColor(Color.parseColor("#CBD5E1"))
+            textSize = 10.5f
+            maxLines = 1
+        }
+
+        titleStack.addView(brandTitle)
+        titleStack.addView(statusText)
 
         toggleBubbleButton = Button(this).apply {
             text = "Start Side AI"
@@ -136,20 +192,32 @@ class MainActivity : AppCompatActivity() {
         }
 
         bar.addView(logoIcon)
-        bar.addView(statusText)
+        bar.addView(titleStack)
         bar.addView(toggleBubbleButton)
         bar.addView(stopButton)
 
-        // Full in-app WebView loading live MR SOLANKI AI
-        webView = WebView(this).apply {
+        // Content stack holding WebView + resilient dark-navy offline retry overlay
+        val webContainer = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 0,
                 1f
             )
+        }
+
+        // Full in-app WebView loading live MR SOLANKI AI
+        webView = WebView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(bgColor)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
+            settings.allowFileAccess = true
+            settings.cacheMode = WebSettings.LOAD_DEFAULT
+            settings.setSupportMultipleWindows(false)
 
             webChromeClient = object : WebChromeClient() {
                 override fun onPermissionRequest(request: PermissionRequest) {
@@ -165,6 +233,33 @@ class MainActivity : AppCompatActivity() {
                         request.deny()
                     }
                 }
+
+                override fun onShowFileChooser(
+                    webView: WebView?,
+                    filePathCallback: ValueCallback<Array<Uri>>?,
+                    fileChooserParams: FileChooserParams?
+                ): Boolean {
+                    fileUploadCallback?.onReceiveValue(null)
+                    fileUploadCallback = filePathCallback
+                    return try {
+                        val intent = fileChooserParams?.createIntent()
+                            ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                type = "*/*"
+                            }
+                        fileChooserLauncher.launch(intent)
+                        true
+                    } catch (_: Exception) {
+                        fileUploadCallback?.onReceiveValue(null)
+                        fileUploadCallback = null
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Unable to open file picker",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        false
+                    }
+                }
             }
 
             webViewClient = object : WebViewClient() {
@@ -175,14 +270,123 @@ class MainActivity : AppCompatActivity() {
                     val uri = request?.url ?: return false
                     return handleExternalLaunch(uri)
                 }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    if (!url.isNullOrBlank() && url.startsWith("https://")) {
+                        autoRetryUsed = false
+                        mainHandler.removeCallbacks(autoRetryRunnable)
+                        offlineOverlay.visibility = View.GONE
+                    }
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: WebResourceError?
+                ) {
+                    super.onReceivedError(view, request, error)
+                    // Shield third-party/ad subresource errors — only react if the main app frame fails
+                    if (request?.isForMainFrame == true) {
+                        offlineOverlay.visibility = View.VISIBLE
+                        if (!autoRetryUsed) {
+                            autoRetryUsed = true
+                            mainHandler.removeCallbacks(autoRetryRunnable)
+                            mainHandler.postDelayed(autoRetryRunnable, 2500L)
+                        }
+                    }
+                }
             }
 
             loadUrl(AppConfig.APP_URL)
         }
 
+        offlineOverlay = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(bgColor)
+            setPadding(dp(28), dp(28), dp(28), dp(28))
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+
+            val iconView = ImageView(this@MainActivity).apply {
+                setImageResource(FestivalThemeManager.getActiveFestivalMipmapRes())
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                layoutParams = LinearLayout.LayoutParams(dp(72), dp(72)).apply {
+                    bottomMargin = dp(16)
+                }
+                background = GradientDrawable().apply {
+                    setColor(surfaceColor)
+                    setStroke(dp(1), accentColor)
+                    cornerRadius = dp(18).toFloat()
+                }
+                clipToOutline = true
+            }
+
+            val heading = TextView(this@MainActivity).apply {
+                text = "Reconnecting to MR SOLANKI AI"
+                setTextColor(accentLightColor)
+                textSize = 17f
+                paint.isFakeBoldText = true
+                gravity = Gravity.CENTER
+            }
+
+            val subtitle = TextView(this@MainActivity).apply {
+                text = "Internet connection seems slow or offline. We will auto-retry or tap below."
+                setTextColor(Color.parseColor("#CBD5E1"))
+                textSize = 13f
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = dp(8)
+                    bottomMargin = dp(20)
+                }
+            }
+
+            val retryBtn = Button(this@MainActivity).apply {
+                text = "Retry Now"
+                isAllCaps = false
+                setTextColor(bgColor)
+                textSize = 13f
+                setPadding(dp(24), dp(12), dp(24), dp(12))
+                background = GradientDrawable().apply {
+                    setColor(accentColor)
+                    cornerRadius = dp(12).toFloat()
+                }
+                setOnClickListener {
+                    offlineOverlay.visibility = View.GONE
+                    webView.loadUrl(AppConfig.APP_URL)
+                }
+            }
+
+            addView(iconView)
+            addView(heading)
+            addView(subtitle)
+            addView(retryBtn)
+        }
+
+        webContainer.addView(webView)
+        webContainer.addView(offlineOverlay)
+
         root.addView(bar)
-        root.addView(webView)
+        root.addView(webContainer)
         setContentView(root)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (webView.canGoBack()) {
+                    webView.goBack()
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
 
         requestRuntimePermissions()
         updateStatusUi()
@@ -285,10 +489,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateStatusUi() {
         val canOverlay = Settings.canDrawOverlays(this)
+        val festivalTag = if (activeFestivalName == "MR SOLANKI AI") "" else " · $activeFestivalName"
         statusText.text = if (canOverlay) {
-            "Overlay Allowed · Ready"
+            "Overlay Ready$festivalTag · v${AppConfig.APP_VERSION}"
         } else {
-            "Tap Start to Allow Overlay"
+            "Tap Start for Bubble$festivalTag"
         }
         toggleBubbleButton.text = if (canOverlay) "Show Floating AI" else "Allow & Start"
     }
@@ -296,6 +501,9 @@ class MainActivity : AppCompatActivity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(autoRetryRunnable)
+        fileUploadCallback?.onReceiveValue(null)
+        fileUploadCallback = null
         webView.destroy()
         super.onDestroy()
     }

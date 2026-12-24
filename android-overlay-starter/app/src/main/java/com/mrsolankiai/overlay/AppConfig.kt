@@ -9,6 +9,7 @@ object AppConfig {
     val APP_HOST: String
         get() = Uri.parse(APP_URL).host.orEmpty().lowercase()
 
+    const val APP_VERSION = "2.0.0"
     const val NOTIFICATION_CHANNEL_ID = "mr_solanki_overlay_channel"
     const val NOTIFICATION_ID = 1001
     const val ACTION_STOP_OVERLAY = "com.mrsolankiai.overlay.STOP"

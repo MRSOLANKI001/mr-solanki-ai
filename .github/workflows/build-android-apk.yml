@@ -76,12 +76,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          NOTES="MR SOLANKI AI — Floating Bubble Android APK
+          NOTES="MR SOLANKI AI v2.0.0 — Floating Bubble Android APK
 
-          Features:
-          - System-wide floating AI bubble over YouTube, WhatsApp & any app
-          - Live Voice AI (Gujarati, Hindi, English)
-          - Automatic festival theme & launcher icon switching (7 built-in icons)
+          What's New in v2.0.0:
+          - 7 Royal 3D Adaptive Festival Launcher Icons (Default, Diwali, Navratri, Uttarayan, Holi, Christmas, Tricolor)
+          - Royal golden shield emblem in Floating Bubble, Panel Header & Top Bar + custom notification icon
+          - Excel / CSV file picker support inside the APK WebView
+          - Smart Back-button navigation & main-frame offline auto-retry shield (ignores third-party/ad resource errors)
+          - Live Voice AI (Gujarati, Hindi, English) floating over YouTube, WhatsApp & any app
 
           How to install:
           1. Download MR-SOLANKI-AI.apk on your Android phone
@@ -91,7 +93,7 @@ jobs:
 
           if gh release view latest-apk >/dev/null 2>&1; then
             gh release upload latest-apk MR-SOLANKI-AI.apk --clobber
-            gh release edit latest-apk --title "MR SOLANKI AI — Android Floating Bubble APK" --notes "$NOTES"
+            gh release edit latest-apk --title "MR SOLANKI AI v2.0.0 — Android Floating Bubble APK" --notes "$NOTES"
           else
-            gh release create latest-apk MR-SOLANKI-AI.apk --title "MR SOLANKI AI — Android Floating Bubble APK" --notes "$NOTES" --latest
+            gh release create latest-apk MR-SOLANKI-AI.apk --title "MR SOLANKI AI v2.0.0 — Android Floating Bubble APK" --notes "$NOTES" --latest
           fi

@@ -26,7 +26,9 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -230,10 +232,25 @@ class OverlayService : Service() {
             setPadding(dp(12), dp(8), dp(8), dp(8))
         }
 
+        val panelLogo = ImageView(this).apply {
+            setImageResource(FestivalThemeManager.getActiveFestivalMipmapRes())
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            layoutParams = LinearLayout.LayoutParams(dp(22), dp(22)).apply {
+                rightMargin = dp(8)
+            }
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor(festival.surfaceHex))
+                setStroke(dp(1), Color.parseColor(festival.accentHex))
+                cornerRadius = dp(6).toFloat()
+            }
+            clipToOutline = true
+        }
+
         val title = TextView(this).apply {
             text = if (festival.id == "default") "MR SOLANKI AI" else "MR SOLANKI AI · ${festival.name}"
             setTextColor(Color.parseColor(festival.accentLightHex))
             textSize = 12.5f
+            paint.isFakeBoldText = true
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
 
@@ -253,6 +270,7 @@ class OverlayService : Service() {
             setOnClickListener { stopSelf() }
         }
 
+        header.addView(panelLogo)
         header.addView(title)
         header.addView(minBtn)
         header.addView(closeBtn)
@@ -265,10 +283,36 @@ class OverlayService : Service() {
             )
         }
 
+        val retryOverlay = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.parseColor(festival.bgHex))
+            setPadding(dp(20), dp(20), dp(20), dp(20))
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            val msg = TextView(this@OverlayService).apply {
+                text = "Offline — Tap to Retry"
+                setTextColor(Color.parseColor(festival.accentLightHex))
+                textSize = 13f
+                gravity = Gravity.CENTER
+            }
+            addView(msg)
+            setOnClickListener {
+                visibility = View.GONE
+                miniWebView?.loadUrl(AppConfig.APP_URL)
+            }
+        }
+
         val web = WebView(this).apply {
+            setBackgroundColor(Color.parseColor(festival.bgHex))
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
+            settings.cacheMode = WebSettings.LOAD_DEFAULT
+            settings.setSupportMultipleWindows(false)
 
             webChromeClient = object : WebChromeClient() {
                 override fun onPermissionRequest(request: PermissionRequest) {
@@ -294,6 +338,24 @@ class OverlayService : Service() {
                     val uri = request?.url ?: return false
                     return launchOutsideOverlay(uri)
                 }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    if (!url.isNullOrBlank() && url.startsWith("https://")) {
+                        retryOverlay.visibility = View.GONE
+                    }
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: WebResourceError?
+                ) {
+                    super.onReceivedError(view, request, error)
+                    if (request?.isForMainFrame == true) {
+                        retryOverlay.visibility = View.VISIBLE
+                    }
+                }
             }
 
             loadUrl(AppConfig.APP_URL)
@@ -301,6 +363,7 @@ class OverlayService : Service() {
 
         miniWebView = web
         webWrap.addView(web)
+        webWrap.addView(retryOverlay)
         container.addView(header)
         container.addView(webWrap)
 
