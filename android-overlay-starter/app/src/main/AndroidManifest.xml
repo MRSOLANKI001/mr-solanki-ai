@@ -16,6 +16,7 @@
 
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher_default"
         android:roundIcon="@mipmap/ic_launcher_default"

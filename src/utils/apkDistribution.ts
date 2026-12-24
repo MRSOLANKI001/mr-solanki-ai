@@ -49,7 +49,7 @@ export function getApkInstallGuide(language: VoiceLanguage): ApkInstallGuide {
         'Bas! Have floating AI bubble badhi apps ni upar dekhashe. Festival pramane logo ane theme automatically badlase!',
       ],
       securityNote:
-        'Note: Default PIN 1234 che. Aa v2.1.0 signed Release HTTPS-only APK che; Play Store baharni direct APK par phone security popup ek var dekhadhe che.',
+        'Note: Default PIN 1234 che. Aa v2.2.0 signed Release HTTPS-only APK che; Play Store baharni direct APK par phone security popup ek var dekhadhe che.',
       festivalNote:
         'Diwali, Navratri, Uttarayan, Holi, Christmas ane Tricolor icon APK ma built-in che.',
       iosNote: 'iPhone users mate "Home Screen App" tab no use karo (Android APK iPhone ma install nathi thati).',
@@ -76,7 +76,7 @@ export function getApkInstallGuide(language: VoiceLanguage): ApkInstallGuide {
         'तैयार! फ़्लोटिंग AI बबल सभी ऐप्स के ऊपर दिखेगा और त्यौहार के अनुसार थीम व आइकन अपने-आप बदलेंगे।',
       ],
       securityNote:
-        'नोट: डिफ़ॉल्ट PIN 1234 है। यह v2.1.0 signed Release HTTPS-only APK है; Play Store के बाहर की सीधी APK पर फ़ोन एक बार चेतावनी दिखाता है।',
+        'नोट: डिफ़ॉल्ट PIN 1234 है। यह v2.2.0 signed Release HTTPS-only APK है; Play Store के बाहर की सीधी APK पर फ़ोन एक बार चेतावनी दिखाता है।',
       festivalNote:
         'Diwali, Navratri, Uttarayan, Holi, Christmas और Tricolor आइकन APK में पहले से शामिल हैं।',
       iosNote: 'iPhone यूज़र "Home Screen App" टैब का उपयोग करें।',
@@ -102,7 +102,7 @@ export function getApkInstallGuide(language: VoiceLanguage): ApkInstallGuide {
       'Done! Your floating AI bubble now stays above every app, and festival themes & launcher icons switch automatically.',
     ],
     securityNote:
-      'Note: Default PIN is 1234. This is a v2.1.0 signed Release HTTPS-only APK; Android OEM scanners show a one-time notice for any app installed outside the Play Store.',
+      'Note: Default PIN is 1234. This is a v2.2.0 signed Release HTTPS-only APK; Android OEM scanners show a one-time notice for any app installed outside the Play Store.',
     festivalNote:
       'Includes 7 built-in festival launcher icons (Default, Diwali, Navratri, Uttarayan, Holi, Christmas, Tricolor).',
     iosNote: 'On iPhone/iPad, use the "Home Screen App" tab instead.',

@@ -220,16 +220,18 @@ class MainActivity : AppCompatActivity() {
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             settings.setSupportMultipleWindows(false)
+            settings.javaScriptCanOpenWindowsAutomatically = false
 
             webChromeClient = object : WebChromeClient() {
                 override fun onPermissionRequest(request: PermissionRequest) {
+                    val reqScheme = request.origin.scheme.orEmpty().lowercase()
                     val reqHost = request.origin.host.orEmpty().lowercase()
                     val wantsAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
                     val hasMic = ContextCompat.checkSelfPermission(
                         this@MainActivity,
                         Manifest.permission.RECORD_AUDIO
                     ) == PackageManager.PERMISSION_GRANTED
-                    if (wantsAudio && hasMic && reqHost == AppConfig.APP_HOST) {
+                    if (wantsAudio && hasMic && reqScheme == "https" && reqHost == AppConfig.APP_HOST) {
                         request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
                     } else {
                         request.deny()
@@ -455,16 +457,23 @@ class MainActivity : AppCompatActivity() {
             return false
         }
 
-        // Handle intent:// URLs natively, falling back to browser_fallback_url
+        // Handle intent:// URLs safely (strip component/selector to prevent Intent Redirection)
         if (scheme == "intent") {
             return try {
-                val parsed = Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME)
-                parsed.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val parsed = Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME).apply {
+                    addCategory(Intent.CATEGORY_BROWSABLE)
+                    component = null
+                    selector = null
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
                 startActivity(parsed)
                 true
             } catch (_: Exception) {
                 val fallback = uri.getQueryParameter("browser_fallback_url")
-                if (!fallback.isNullOrBlank()) {
+                if (!fallback.isNullOrBlank() &&
+                    (fallback.startsWith("https://", ignoreCase = true) ||
+                        fallback.startsWith("http://", ignoreCase = true))
+                ) {
                     try {
                         startActivity(
                             Intent(Intent.ACTION_VIEW, Uri.parse(fallback))

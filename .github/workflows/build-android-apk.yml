@@ -89,14 +89,15 @@ jobs:
             echo "RELEASE_KEY_PASSWORD=$GEN_PASS" >> "$GITHUB_ENV"
           fi
 
-      - name: Build Signed Release APK
+      - name: Build Signed Release APK & Play Store AAB
         working-directory: android-overlay-starter
-        run: gradle assembleRelease --no-daemon --stacktrace
+        run: gradle assembleRelease bundleRelease --no-daemon --stacktrace
 
-      - name: Verify APK Signature & Prepare Named File
+      - name: Verify APK Signature & Prepare Release Files
         shell: bash
         run: |
           APK_OUT="android-overlay-starter/app/build/outputs/apk/release/app-release.apk"
+          AAB_OUT="android-overlay-starter/app/build/outputs/bundle/release/app-release.aab"
           if [ ! -f "$APK_OUT" ]; then
             echo "Release APK not found at $APK_OUT"
             exit 1
@@ -104,6 +105,10 @@ jobs:
           cp "$APK_OUT" MR-SOLANKI-AI.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs MR-SOLANKI-AI.apk
           ls -lh MR-SOLANKI-AI.apk
+          if [ -f "$AAB_OUT" ]; then
+            cp "$AAB_OUT" MR-SOLANKI-AI.aab
+            ls -lh MR-SOLANKI-AI.aab
+          fi
           rm -f /tmp/mr-solanki-release.jks
 
       - name: Upload downloadable APK artifact
@@ -113,29 +118,37 @@ jobs:
           path: MR-SOLANKI-AI.apk
           if-no-files-found: error
 
+      - name: Upload Play Store AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mr-solanki-ai-play-store-aab
+          path: MR-SOLANKI-AI.aab
+          if-no-files-found: warn
+
       - name: Publish permanent latest-apk GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          NOTES="MR SOLANKI AI v2.1.0 — Signed Release Floating Bubble APK
+          NOTES="MR SOLANKI AI v2.2.0 — Signed Release Floating Bubble APK
 
-          Security & Upgrades in v2.1.0:
-          - Properly signed Release build (isDebuggable=false, RSA-4096 V1+V2 signing) — replaces debug APK
-          - Hardened AndroidManifest (allowBackup=false, HTTPS-only network security config, MainActivity exported=false)
-          - Hardened WebView (file:// disabled, content:// enabled for Excel/CSV uploads, mixed content blocked)
-          - 7 Royal 3D Adaptive Festival Launcher Icons + golden shield bubble/panel/header emblem
-          - Smart Back-button navigation & main-frame offline auto-retry shield
+          Security Fixes in v2.2.0:
+          - Fixed Unsafe Intent Redirection (stripped component/selector, enforced CATEGORY_BROWSABLE & http/https fallback)
+          - Enforced strict HTTPS origin verification for Microphone permission
+          - Disabled automatic JS popup windows (javaScriptCanOpenWindowsAutomatically=false)
+          - Added Android 12-15 data_extraction_rules.xml + allowBackup=false + HTTPS-only network_security_config.xml
+          - Properly signed Release APK (isDebuggable=false, RSA-4096 V1+V2 signing) + Play Store .aab bundle
+          - 7 Royal 3D Adaptive Festival Launcher Icons + golden shield emblem + Excel/CSV picker + auto-retry shield
 
           How to install:
           1. Download MR-SOLANKI-AI.apk on your Android phone
           2. Tap the file -> allow 'Install unknown apps' if prompted
-          3. On Vivo/iQOO/Oppo/Xiaomi if 'Risk detected' appears: tap 'Risk details' -> 'Install anyway'. On Play Protect: tap 'More details' -> 'Install anyway'. (Direct APKs outside Play Store always trigger a standard sideload notice.)
+          3. On Vivo/iQOO/Oppo/Xiaomi if 'Risk detected' appears: tap 'Risk details' -> 'Install anyway'. On Play Protect: tap 'More details' -> 'Install anyway'. (Direct APKs outside Play Store always trigger a standard sideload notice until published on Play Store/V-Appstore.)
           4. Open app -> tap 'Allow & Start' -> grant Microphone, Notifications & Display over other apps"
 
           if gh release view latest-apk >/dev/null 2>&1; then
             gh release upload latest-apk MR-SOLANKI-AI.apk --clobber
-            gh release edit latest-apk --title "MR SOLANKI AI v2.1.0 — Signed Release Android APK" --notes "$NOTES"
+            gh release edit latest-apk --title "MR SOLANKI AI v2.2.0 — Signed Release Android APK" --notes "$NOTES"
           else
-            gh release create latest-apk MR-SOLANKI-AI.apk --title "MR SOLANKI AI v2.1.0 — Signed Release Android APK" --notes "$NOTES" --latest
+            gh release create latest-apk MR-SOLANKI-AI.apk --title "MR SOLANKI AI v2.2.0 — Signed Release Android APK" --notes "$NOTES" --latest
           fi

@@ -316,16 +316,18 @@ class OverlayService : Service() {
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             settings.setSupportMultipleWindows(false)
+            settings.javaScriptCanOpenWindowsAutomatically = false
 
             webChromeClient = object : WebChromeClient() {
                 override fun onPermissionRequest(request: PermissionRequest) {
+                    val reqScheme = request.origin.scheme.orEmpty().lowercase()
                     val reqHost = request.origin.host.orEmpty().lowercase()
                     val wantsAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
                     val hasMic = ContextCompat.checkSelfPermission(
                         this@OverlayService,
                         Manifest.permission.RECORD_AUDIO
                     ) == PackageManager.PERMISSION_GRANTED
-                    if (wantsAudio && hasMic && reqHost == AppConfig.APP_HOST) {
+                    if (wantsAudio && hasMic && reqScheme == "https" && reqHost == AppConfig.APP_HOST) {
                         request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
                     } else {
                         request.deny()
@@ -400,7 +402,11 @@ class OverlayService : Service() {
         togglePanel(false)
         return try {
             val intent = if (scheme == "intent") {
-                Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME)
+                Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME).apply {
+                    addCategory(Intent.CATEGORY_BROWSABLE)
+                    component = null
+                    selector = null
+                }
             } else {
                 Intent(Intent.ACTION_VIEW, uri)
             }
@@ -409,7 +415,10 @@ class OverlayService : Service() {
             true
         } catch (_: Exception) {
             val fallback = uri.getQueryParameter("browser_fallback_url")
-            if (!fallback.isNullOrBlank()) {
+            if (!fallback.isNullOrBlank() &&
+                (fallback.startsWith("https://", ignoreCase = true) ||
+                    fallback.startsWith("http://", ignoreCase = true))
+            ) {
                 try {
                     startActivity(
                         Intent(Intent.ACTION_VIEW, Uri.parse(fallback))
