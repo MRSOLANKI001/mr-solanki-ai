@@ -51,9 +51,16 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        val festival = FestivalThemeManager.getActiveFestival()
+        FestivalThemeManager.applyLauncherIconForToday(this)
+        val bgColor = Color.parseColor(festival.bgHex)
+        val surfaceColor = Color.parseColor(festival.surfaceHex)
+        val accentColor = Color.parseColor(festival.accentHex)
+        val accentLightColor = Color.parseColor(festival.accentLightHex)
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#060D1F"))
+            setBackgroundColor(bgColor)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -64,13 +71,13 @@ class MainActivity : AppCompatActivity() {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(Color.parseColor("#0B152C"))
+            setBackgroundColor(surfaceColor)
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
 
         statusText = TextView(this).apply {
             text = "MR SOLANKI AI"
-            setTextColor(Color.parseColor("#F4DE96"))
+            setTextColor(accentLightColor)
             textSize = 13f
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
@@ -78,11 +85,11 @@ class MainActivity : AppCompatActivity() {
         toggleBubbleButton = Button(this).apply {
             text = "Start Side AI"
             isAllCaps = false
-            setTextColor(Color.parseColor("#060D1F"))
+            setTextColor(bgColor)
             textSize = 12f
             setPadding(dp(14), dp(8), dp(14), dp(8))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#E5C158"))
+                setColor(accentColor)
                 cornerRadius = dp(10).toFloat()
             }
             setOnClickListener {
@@ -97,7 +104,8 @@ class MainActivity : AppCompatActivity() {
             textSize = 12f
             setPadding(dp(10), dp(8), dp(10), dp(8))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#14274E"))
+                setColor(bgColor)
+                setStroke(dp(1), accentColor)
                 cornerRadius = dp(10).toFloat()
             }
             layoutParams = LinearLayout.LayoutParams(
@@ -166,6 +174,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        FestivalThemeManager.applyLauncherIconForToday(this)
         updateStatusUi()
     }
 

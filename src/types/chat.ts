@@ -1,3 +1,5 @@
+import type { FestivalMode } from '../utils/festivalTheme';
+
 export type VoiceLanguage = 'en-US' | 'gu-IN' | 'hi-IN';
 
 export interface LanguageOption {
@@ -171,4 +173,5 @@ export interface AppSettings {
   autoSendVoice: boolean;
   wakeWordEnabled: boolean;
   skipPinOnLaunch: boolean;
+  festivalMode?: FestivalMode;
 }

@@ -9,6 +9,9 @@ on:
       - 'android-overlay-starter/**'
       - '.github/workflows/build-android-apk.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -55,9 +58,40 @@ jobs:
         working-directory: android-overlay-starter
         run: gradle assembleDebug --no-daemon --stacktrace
 
+      - name: Prepare named APK file
+        shell: bash
+        run: |
+          cp android-overlay-starter/app/build/outputs/apk/debug/app-debug.apk MR-SOLANKI-AI.apk
+          ls -lh MR-SOLANKI-AI.apk
+
       - name: Upload downloadable APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: mr-solanki-ai-floating-apk
-          path: android-overlay-starter/app/build/outputs/apk/debug/app-debug.apk
+          path: MR-SOLANKI-AI.apk
           if-no-files-found: error
+
+      - name: Publish permanent latest-apk GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          NOTES="MR SOLANKI AI — Floating Bubble Android APK
+
+          Features:
+          - System-wide floating AI bubble over YouTube, WhatsApp & any app
+          - Live Voice AI (Gujarati, Hindi, English)
+          - Automatic festival theme & launcher icon switching (7 built-in icons)
+
+          How to install:
+          1. Download MR-SOLANKI-AI.apk on your Android phone
+          2. Tap the file -> allow 'Install unknown apps' if prompted
+          3. Tap 'More details -> Install anyway' if Play Protect asks
+          4. Open app -> tap 'Allow & Start' -> grant Microphone, Notifications & Display over other apps"
+
+          if gh release view latest-apk >/dev/null 2>&1; then
+            gh release upload latest-apk MR-SOLANKI-AI.apk --clobber
+            gh release edit latest-apk --title "MR SOLANKI AI — Android Floating Bubble APK" --notes "$NOTES"
+          else
+            gh release create latest-apk MR-SOLANKI-AI.apk --title "MR SOLANKI AI — Android Floating Bubble APK" --notes "$NOTES" --latest
+          fi

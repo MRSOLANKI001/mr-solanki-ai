@@ -17,18 +17,28 @@
   --color-gold-700: #8B6D16;
 }
 
+:root {
+  --fest-bg: #060D1F;
+  --fest-surface: #0B152C;
+  --fest-accent: #D4AF37;
+  --fest-accent-light: #F4DE96;
+  --fest-accent-deep: #B38F24;
+  --fest-glow: rgba(212, 175, 55, 0.22);
+}
+
 @layer base {
   html,
   body,
   #root {
     height: 100%;
     font-family: var(--font-sans);
-    background-color: #060D1F;
+    background-color: var(--fest-bg);
     color: #F4F6FA;
     letter-spacing: 0.008em;
+    transition: background-color 280ms ease;
   }
 
-  /* Custom refined scrollbar for dark navy surfaces */
+  /* Custom refined scrollbar matching active festival accent */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -39,13 +49,51 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: rgba(212, 175, 55, 0.22);
+    background: var(--fest-glow);
     border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(212, 175, 55, 0.4);
+    background: var(--fest-accent);
   }
+}
+
+.festive-surface {
+  background-color: var(--fest-surface);
+  transition: background-color 280ms ease, border-color 280ms ease;
+}
+
+.festive-bg {
+  background-color: var(--fest-bg);
+  transition: background-color 280ms ease;
+}
+
+.festive-accent-text {
+  color: var(--fest-accent-light);
+}
+
+.festive-wash {
+  background-image:
+    radial-gradient(circle at 50% 0%, var(--fest-glow) 0%, transparent 48%),
+    radial-gradient(circle at 88% 92%, color-mix(in srgb, var(--fest-accent-deep) 24%, transparent) 0%, transparent 40%);
+}
+
+.festive-header {
+  background-color: color-mix(in srgb, var(--fest-surface) 92%, #000 8%);
+  border-color: color-mix(in srgb, var(--fest-accent) 30%, transparent);
+  transition: background-color 280ms ease, border-color 280ms ease;
+}
+
+.festive-footer {
+  background-color: color-mix(in srgb, var(--fest-surface) 92%, #000 8%);
+  border-color: color-mix(in srgb, var(--fest-accent) 28%, transparent);
+  transition: background-color 280ms ease, border-color 280ms ease;
+}
+
+.festive-sidebar {
+  background-color: color-mix(in srgb, var(--fest-surface) 88%, var(--fest-bg) 12%);
+  border-color: color-mix(in srgb, var(--fest-accent) 24%, transparent);
+  transition: background-color 280ms ease, border-color 280ms ease;
 }
 
 @keyframes shake {

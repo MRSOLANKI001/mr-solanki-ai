@@ -3,11 +3,13 @@ import { Delete, Lock, ShieldCheck } from './Icons';
 import { BrandLogo } from './BrandLogo';
 import { PWAInstallButton } from './PWAInstallButton';
 import { DEFAULT_PIN, validatePinAttempt } from '../utils/storage';
+import type { FestivalTheme } from '../utils/festivalTheme';
 
 interface PinLockScreenProps {
   appName: string;
   customLogo: string | null;
   expectedPin: string;
+  festivalTheme?: FestivalTheme;
   onUnlock: () => void;
 }
 
@@ -17,6 +19,7 @@ export function PinLockScreen({
   appName,
   customLogo,
   expectedPin,
+  festivalTheme,
   onUnlock,
 }: PinLockScreenProps) {
   const [enteredPin, setEnteredPin] = useState('');
@@ -89,29 +92,40 @@ export function PinLockScreen({
 
   return (
     <main
-      className="min-h-dvh w-full bg-[#060D1F] text-[#F4F6FA] flex flex-col items-center justify-center px-5 py-8 relative overflow-hidden"
-      style={{
-        backgroundImage:
-          'radial-gradient(circle at 50% 18%, rgba(212, 175, 55, 0.12) 0%, rgba(11, 21, 44, 0.45) 40%, rgba(6, 13, 31, 1) 78%)',
-      }}
+      className="min-h-dvh w-full festive-bg festive-wash text-[#F4F6FA] flex flex-col items-center justify-center px-5 py-8 relative overflow-hidden"
     >
       <div className="w-full max-w-sm flex flex-col items-center">
         <BrandLogo
           customLogo={customLogo}
           appName={appName}
           size="xl"
-          className="mb-5 ring-1 ring-[#D4AF37]/30"
+          festivalTheme={festivalTheme}
+          className="mb-5"
         />
 
         <h1
-          className="text-2xl sm:text-3xl font-bold tracking-[0.14em] text-center text-[#F4DE96] text-balance"
+          className="text-2xl sm:text-3xl font-bold tracking-[0.14em] text-center text-balance festive-accent-text"
           style={{ fontFamily: 'var(--font-display)' }}
         >
           {appName}
         </h1>
 
+        {festivalTheme && festivalTheme.id !== 'default' && festivalTheme.greeting.gu && (
+          <p
+            data-testid="pin-festival-greeting"
+            className="mt-2 px-3 py-1 rounded-full text-[11px] font-semibold border tracking-wide text-center"
+            style={{
+              backgroundColor: festivalTheme.surface,
+              borderColor: festivalTheme.accent,
+              color: festivalTheme.accentLight,
+            }}
+          >
+            {festivalTheme.greeting.en}
+          </p>
+        )}
+
         <p className="mt-2 text-sm text-[#94A3B8] text-center flex items-center gap-1.5">
-          <Lock className="w-3.5 h-3.5 text-[#D4AF37]" aria-hidden="true" />
+          <Lock className="w-3.5 h-3.5" style={{ color: festivalTheme?.accent ?? 'var(--fest-accent)' }} aria-hidden="true" />
           <span>Enter 4-digit PIN to unlock</span>
         </p>
 
@@ -205,6 +219,7 @@ export function PinLockScreen({
         <PWAInstallButton
           appName={appName}
           customLogo={customLogo}
+          festivalTheme={festivalTheme}
           variant="subtle"
         />
       </div>

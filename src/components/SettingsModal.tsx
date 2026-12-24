@@ -2,6 +2,9 @@ import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   Check,
   ContactRound,
+  Copy,
+  Download,
+  ExternalLink,
   FileUp,
   KeyRound,
   Lock,
@@ -30,6 +33,18 @@ import {
   pickPhoneContacts,
 } from '../utils/wakeWordAndContacts';
 import { BrandLogo } from './BrandLogo';
+import {
+  FESTIVAL_PICKER_OPTIONS,
+  FESTIVAL_THEMES,
+  detectActiveFestivalId,
+  resolveFestivalTheme,
+  type FestivalMode,
+} from '../utils/festivalTheme';
+import {
+  APK_RELEASE_DOWNLOAD_URL,
+  buildApkSharePageUrl,
+  getApkInstallGuide,
+} from '../utils/apkDistribution';
 
 export interface GoogleAccountProfile {
   displayName: string | null;
@@ -103,8 +118,13 @@ export function SettingsModal({
   const [autoSendVoice, setAutoSendVoice] = useState(settings.autoSendVoice);
   const [wakeWordEnabled, setWakeWordEnabled] = useState(settings.wakeWordEnabled);
   const [skipPinOnLaunch, setSkipPinOnLaunch] = useState(settings.skipPinOnLaunch);
+  const [festivalMode, setFestivalMode] = useState<FestivalMode>(
+    settings.festivalMode ?? 'auto'
+  );
   const [nameError, setNameError] = useState<string | null>(null);
   const [logoError, setLogoError] = useState<string | null>(null);
+  const autoDetectedFestival = FESTIVAL_THEMES[detectActiveFestivalId()];
+  const previewFestivalTheme = resolveFestivalTheme(festivalMode);
 
   // Quick Contacts state
   const [localContacts, setLocalContacts] = useState<SavedContact[]>(contacts);
@@ -125,6 +145,8 @@ export function SettingsModal({
 
   // Clear history two-step confirmation
   const [confirmingClear, setConfirmingClear] = useState(false);
+  const [copiedApkShare, setCopiedApkShare] = useState(false);
+  const apkGuide = getApkInstallGuide(language);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -279,6 +301,7 @@ export function SettingsModal({
         autoSendVoice,
         wakeWordEnabled,
         skipPinOnLaunch: isOwner ? skipPinOnLaunch : settings.skipPinOnLaunch,
+        festivalMode,
       },
       localContacts
     );
@@ -453,6 +476,7 @@ export function SettingsModal({
                   key={customLogo ?? 'default-logo'}
                   customLogo={customLogo}
                   appName={appName || DEFAULT_APP_NAME}
+                  festivalTheme={previewFestivalTheme}
                   size="lg"
                 />
                 <div className="flex-1 min-w-0 space-y-2">
@@ -494,6 +518,47 @@ export function SettingsModal({
                     </p>
                   )}
                 </div>
+              </div>
+
+              {/* Festival Theme & Logo Auto-Sync Picker (Available to all users) */}
+              <div className="pt-2 space-y-2 border-t border-white/10">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="settings-festival-mode"
+                    className="text-xs font-semibold text-[#F4F6FA]"
+                  >
+                    Festival Theme &amp; Logo
+                  </label>
+                  <span
+                    className="text-[10.5px] font-medium px-2 py-0.5 rounded-md border"
+                    style={{
+                      backgroundColor: previewFestivalTheme.surface,
+                      borderColor: previewFestivalTheme.accent,
+                      color: previewFestivalTheme.accentLight,
+                    }}
+                  >
+                    {previewFestivalTheme.name}
+                  </span>
+                </div>
+                <select
+                  id="settings-festival-mode"
+                  data-testid="settings-festival-select"
+                  value={festivalMode}
+                  onChange={(e) => setFestivalMode(e.target.value as FestivalMode)}
+                  className="w-full min-h-[42px] px-3 rounded-xl bg-[#060D1F] border border-[#24396B] text-xs font-medium text-[#F4F6FA] focus:outline-none focus:border-[#E5C158] focus:ring-1 focus:ring-[#E5C158]"
+                >
+                  <option value="auto">
+                    Auto by Festival Date (Now: {autoDetectedFestival.name})
+                  </option>
+                  {FESTIVAL_PICKER_OPTIONS.map((id) => (
+                    <option key={id} value={id}>
+                      Preview: {FESTIVAL_THEMES[id].name}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-[#94A3B8] leading-snug">
+                  Auto switches theme colors, logo badge, browser favicon, and Android APK icon automatically on Diwali, Navratri, Uttarayan, Holi, Eid, Independence Day, Republic Day, Christmas &amp; New Year.
+                </p>
               </div>
             </section>
 
@@ -898,7 +963,66 @@ export function SettingsModal({
 
             <hr className="border-[#D4AF37]/14" />
 
-            {/* Section 5: Local Storage Management */}
+            {/* Section 5: Share & Download Android APK */}
+            <section className="space-y-3" data-testid="settings-apk-section">
+              <div>
+                <h3 className="text-sm font-semibold text-[#F4F6FA] flex items-center gap-1.5">
+                  <Download className="w-4 h-4 text-[#E5C158]" aria-hidden="true" />
+                  <span>{apkGuide.headline}</span>
+                </h3>
+                <p className="text-xs text-[#94A3B8] mt-0.5 leading-snug">
+                  {apkGuide.subline}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={APK_RELEASE_DOWNLOAD_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[40px] px-3.5 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#E5C158] text-[#060D1F] text-xs font-bold inline-flex items-center gap-1.5 hover:brightness-105 whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{apkGuide.downloadBtn}</span>
+                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url =
+                      typeof window !== 'undefined'
+                        ? buildApkSharePageUrl(window.location.origin)
+                        : '/?apk=1';
+                    void navigator.clipboard
+                      ?.writeText(url)
+                      .then(() => {
+                        setCopiedApkShare(true);
+                        window.setTimeout(() => setCopiedApkShare(false), 2000);
+                      })
+                      .catch(() => {});
+                  }}
+                  className="min-h-[40px] px-3.5 rounded-xl border border-[#24396B] bg-[#060D1F] text-xs font-semibold text-[#F4DE96] hover:bg-[#101E3D] inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  {copiedApkShare ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                      <span>{apkGuide.copiedLabel}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 text-[#E5C158]" aria-hidden="true" />
+                      <span>{apkGuide.copyGuideLinkBtn}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+              <p className="text-[11px] text-[#94A3B8] leading-snug">
+                {apkGuide.securityNote}
+              </p>
+            </section>
+
+            <hr className="border-[#D4AF37]/14" />
+
+            {/* Section 6: Local Storage Management */}
             <section className="flex items-center justify-between gap-4">
               <div>
                 <h3 className="text-sm font-semibold text-[#F4F6FA]">Local Chat History</h3>

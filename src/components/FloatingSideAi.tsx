@@ -122,20 +122,20 @@ export function FloatingSideAi({
           onPointerCancel={handlePointerUp}
           aria-label={labels.orbLabel}
           title={labels.orbLabel}
-          className={`relative w-12 h-12 rounded-2xl border flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-transform active:scale-95 touch-none select-none cursor-grab active:cursor-grabbing ${
+          className={`relative w-12 h-12 rounded-2xl border-2 flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-transform active:scale-95 touch-none select-none cursor-grab active:cursor-grabbing ${
             isListening
               ? 'bg-rose-600 border-rose-300 text-white animate-pulse'
-              : 'bg-[#0B152C] border-[#E5C158] text-[#F4DE96]'
+              : 'bg-[var(--fest-surface)] border-[var(--fest-accent)] text-[var(--fest-accent-light)]'
           }`}
         >
           {isListening ? (
             <Mic className="w-5 h-5" aria-hidden="true" />
           ) : (
-            <span className="text-xs font-extrabold tracking-tight text-[#F4DE96]">AI</span>
+            <span className="text-xs font-extrabold tracking-tight text-[var(--fest-accent-light)]">AI</span>
           )}
           <span
-            className={`absolute -top-1 -left-1 w-3 h-3 rounded-full border-2 border-[#060D1F] ${
-              isPipOpen ? 'bg-emerald-400' : 'bg-[#E5C158]'
+            className={`absolute -top-1 -left-1 w-3 h-3 rounded-full border-2 border-[var(--fest-bg)] ${
+              isPipOpen ? 'bg-emerald-400' : 'bg-[var(--fest-accent)]'
             }`}
             aria-hidden="true"
           />
@@ -148,10 +148,10 @@ export function FloatingSideAi({
     <aside
       aria-label="Floating Side AI Assistant"
       data-testid="floating-side-ai-panel"
-      className="fixed right-2.5 sm:right-4 top-16 sm:top-[76px] z-40 w-[292px] sm:w-[320px] max-w-[calc(100vw-20px)] rounded-2xl bg-[#0B152C]/96 border border-[#D4AF37]/50 shadow-[0_18px_50px_rgba(0,0,0,0.65)] backdrop-blur-md overflow-hidden"
+      className="fixed right-2.5 sm:right-4 top-16 sm:top-[76px] z-40 w-[292px] sm:w-[320px] max-w-[calc(100vw-20px)] rounded-2xl bg-[var(--fest-surface)] border border-[var(--fest-accent)]/60 shadow-[0_18px_50px_rgba(0,0,0,0.65)] backdrop-blur-md overflow-hidden"
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 px-3 py-2.5 bg-[#060D1F] border-b border-[#D4AF37]/25">
+      <div className="flex items-center justify-between gap-2 px-3 py-2.5 bg-[var(--fest-bg)] border-b border-[var(--fest-accent)]/30">
         <div className="flex items-center gap-2 min-w-0">
           <span
             className={`w-2 h-2 rounded-full shrink-0 ${
@@ -159,11 +159,11 @@ export function FloatingSideAi({
                 ? 'bg-rose-400 animate-pulse'
                 : isPipOpen
                   ? 'bg-emerald-400'
-                  : 'bg-[#E5C158]'
+                  : 'bg-[var(--fest-accent)]'
             }`}
             aria-hidden="true"
           />
-          <p className="text-xs font-bold tracking-wide text-[#F4DE96] truncate">
+          <p className="text-xs font-bold tracking-wide text-[var(--fest-accent-light)] truncate">
             {appName} · Side AI
           </p>
         </div>

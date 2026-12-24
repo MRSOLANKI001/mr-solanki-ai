@@ -141,6 +141,10 @@ import {
 import { useVoiceInput } from './hooks/useVoiceInput';
 import { useTextToSpeech } from './hooks/useTextToSpeech';
 import { useWakeWord } from './hooks/useWakeWord';
+import {
+  applyFestivalThemeToDocument,
+  resolveFestivalTheme,
+} from './utils/festivalTheme';
 
 interface StarterPrompt {
   label: string;
@@ -808,6 +812,30 @@ export default function App() {
     saveSettings(settings);
     document.title = settings.appName;
   }, [settings]);
+
+  const [festivalClockTick, setFestivalClockTick] = useState(0);
+  const activeFestival = useMemo(
+    () => resolveFestivalTheme(settings.festivalMode),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [settings.festivalMode, festivalClockTick]
+  );
+
+  useEffect(() => {
+    applyFestivalThemeToDocument(activeFestival);
+  }, [activeFestival]);
+
+  useEffect(() => {
+    const refreshFestival = () => setFestivalClockTick((prev) => prev + 1);
+    const interval = window.setInterval(refreshFestival, 60 * 60 * 1000);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') refreshFestival();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
 
   const registerActiveSite = useCallback((site: ActiveSiteSummary) => {
     if (!site?.url || !/^https?:\/\//i.test(site.url)) return;
@@ -2104,6 +2132,7 @@ export default function App() {
         appName={settings.appName}
         customLogo={settings.customLogo}
         expectedPin={settings.pin}
+        festivalTheme={activeFestival}
         onUnlock={() => setIsUnlocked(true)}
       />
     );
@@ -2125,11 +2154,12 @@ export default function App() {
   }
 
   return (
-    <div className="h-dvh w-full bg-[#060D1F] text-[#F4F6FA] flex overflow-hidden">
+    <div className="h-dvh w-full festive-bg text-[#F4F6FA] flex overflow-hidden">
       {/* Persistent Desktop Sidebar + Mobile Drawer */}
       <HistorySidebar
         appName={settings.appName}
         customLogo={settings.customLogo}
+        festivalTheme={activeFestival}
         sessions={sessions}
         activeSessionId={activeSession?.id ?? ''}
         isMobileOpen={isHistoryOpen}
@@ -2149,7 +2179,7 @@ export default function App() {
         <header
           className={`h-14 sm:h-16 px-3 ${
             isBrowserOpen ? 'sm:px-3.5' : 'sm:px-6'
-          } border-b border-[#D4AF37]/16 bg-[#081126] flex items-center justify-between gap-2 shrink-0 z-20 overflow-hidden`}
+          } border-b festive-header flex items-center justify-between gap-2 shrink-0 z-20 overflow-hidden`}
         >
           <div className="flex items-center gap-2 min-w-0">
             <button
@@ -2165,13 +2195,14 @@ export default function App() {
               key={settings.customLogo ?? 'header-logo'}
               customLogo={settings.customLogo}
               appName={settings.appName}
+              festivalTheme={activeFestival}
               size="sm"
               className="lg:hidden"
             />
 
             <div className="min-w-0">
               <h1
-                className="lg:hidden text-[15px] font-bold tracking-[0.06em] text-[#F4DE96] truncate"
+                className="lg:hidden text-[15px] font-bold tracking-[0.06em] festive-accent-text truncate"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
                 {settings.appName}
@@ -2226,6 +2257,8 @@ export default function App() {
               <PWAInstallButton
                 appName={settings.appName}
                 customLogo={settings.customLogo}
+                language={activeLanguage}
+                festivalTheme={activeFestival}
                 variant="header"
               />
             )}
@@ -2359,13 +2392,7 @@ export default function App() {
         />
 
         {/* Scrollable Conversation Area */}
-        <main
-          className="flex-1 overflow-y-auto px-4 sm:px-6 py-5"
-          style={{
-            backgroundImage:
-              'radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.06) 0%, transparent 45%)',
-          }}
-        >
+        <main className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 festive-wash">
           <div className="max-w-3xl mx-auto w-full">
             {messages.length === 0 ? (
               <div className="min-h-[58dvh] flex flex-col items-center justify-center text-center py-6">
@@ -2373,12 +2400,32 @@ export default function App() {
                   key={settings.customLogo ?? 'hero-logo'}
                   customLogo={settings.customLogo}
                   appName={settings.appName}
+                  festivalTheme={activeFestival}
                   size="xl"
-                  className="mb-5 ring-1 ring-[#D4AF37]/30"
+                  className="mb-5"
                 />
 
+                {activeFestival.id !== 'default' && (
+                  <p
+                    data-testid="festival-greeting-banner"
+                    className="mb-3 px-3.5 py-1 rounded-full text-xs font-semibold border tracking-wide"
+                    style={{
+                      backgroundColor: activeFestival.surface,
+                      borderColor: activeFestival.accent,
+                      color: activeFestival.accentLight,
+                      boxShadow: `0 0 18px ${activeFestival.glowRgba}`,
+                    }}
+                  >
+                    {activeLanguage === 'gu-IN'
+                      ? activeFestival.greeting.gu
+                      : activeLanguage === 'hi-IN'
+                        ? activeFestival.greeting.hi
+                        : activeFestival.greeting.en}
+                  </p>
+                )}
+
                 <h2
-                  className="text-2xl sm:text-3xl font-bold tracking-[0.12em] text-[#F4DE96] text-balance"
+                  className="text-2xl sm:text-3xl font-bold tracking-[0.12em] festive-accent-text text-balance"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
                   {settings.appName}
@@ -2453,7 +2500,7 @@ export default function App() {
         </main>
 
         {/* Bottom Thumb-Zone Voice & Chat Composer */}
-        <footer className="shrink-0 border-t border-[#D4AF37]/16 bg-[#081126] px-3 sm:px-6 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <footer className="shrink-0 border-t festive-footer px-3 sm:px-6 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className="max-w-3xl mx-auto w-full space-y-2">
             {/* Instant One-Tap Quick-Launch Bar (guarantees native app launch even if browser blocked voice popup) */}
             {pendingLaunchAction && pendingLaunchAction.targetUrl && (() => {

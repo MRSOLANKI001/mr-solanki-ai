@@ -48,6 +48,7 @@ class OverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        FestivalThemeManager.applyLauncherIconForToday(this)
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         startForegroundNotification()
         if (Settings.canDrawOverlays(this)) {
@@ -129,15 +130,16 @@ class OverlayService : Service() {
             y = (resources.displayMetrics.heightPixels * 0.55f).toInt()
         }
 
+        val festival = FestivalThemeManager.getActiveFestival()
         val bubble = TextView(this).apply {
             text = "AI"
             gravity = Gravity.CENTER
             textSize = 15f
-            setTextColor(Color.parseColor("#F4DE96"))
+            setTextColor(Color.parseColor(festival.accentLightHex))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#0B152C"))
-                setStroke(dp(2), Color.parseColor("#E5C158"))
+                setColor(Color.parseColor(festival.surfaceHex))
+                setStroke(dp(2), Color.parseColor(festival.accentHex))
             }
             elevation = dp(10).toFloat()
         }
@@ -202,11 +204,12 @@ class OverlayService : Service() {
             y = dp(76)
         }
 
+        val festival = FestivalThemeManager.getActiveFestival()
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#0B152C"))
-                setStroke(dp(1), Color.parseColor("#E5C158"))
+                setColor(Color.parseColor(festival.surfaceHex))
+                setStroke(dp(1), Color.parseColor(festival.accentHex))
                 cornerRadius = dp(16).toFloat()
             }
             clipToOutline = true
@@ -215,13 +218,13 @@ class OverlayService : Service() {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(Color.parseColor("#060D1F"))
+            setBackgroundColor(Color.parseColor(festival.bgHex))
             setPadding(dp(12), dp(8), dp(8), dp(8))
         }
 
         val title = TextView(this).apply {
-            text = "MR SOLANKI AI"
-            setTextColor(Color.parseColor("#F4DE96"))
+            text = if (festival.id == "default") "MR SOLANKI AI" else "MR SOLANKI AI · ${festival.name}"
+            setTextColor(Color.parseColor(festival.accentLightHex))
             textSize = 12.5f
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }

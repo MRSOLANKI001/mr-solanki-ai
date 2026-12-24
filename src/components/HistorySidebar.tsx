@@ -3,10 +3,12 @@ import { MessageSquare, Plus, Settings, Trash2, X } from './Icons';
 import type { ChatSession } from '../types/chat';
 import { formatRelativeDate } from '../utils/storage';
 import { BrandLogo } from './BrandLogo';
+import type { FestivalTheme } from '../utils/festivalTheme';
 
 interface HistorySidebarProps {
   appName: string;
   customLogo: string | null;
+  festivalTheme?: FestivalTheme;
   sessions: ChatSession[];
   activeSessionId: string;
   isMobileOpen: boolean;
@@ -20,6 +22,7 @@ interface HistorySidebarProps {
 export const HistorySidebar = memo(function HistorySidebar({
   appName,
   customLogo,
+  festivalTheme,
   sessions,
   activeSessionId,
   isMobileOpen,
@@ -30,13 +33,18 @@ export const HistorySidebar = memo(function HistorySidebar({
   onOpenSettings,
 }: HistorySidebarProps) {
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-[#091226] border-r border-[#D4AF37]/15 text-[#F4F6FA]">
+    <div className="flex flex-col h-full festive-sidebar border-r text-[#F4F6FA]">
       {/* Brand header inside drawer on mobile, compact header on desktop */}
-      <div className="flex items-center justify-between gap-3 px-4 h-16 border-b border-[#D4AF37]/12 shrink-0">
+      <div className="flex items-center justify-between gap-3 px-4 h-16 border-b border-white/10 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
-          <BrandLogo customLogo={customLogo} appName={appName} size="sm" />
+          <BrandLogo
+            customLogo={customLogo}
+            appName={appName}
+            size="sm"
+            festivalTheme={festivalTheme}
+          />
           <span
-            className="text-sm font-bold tracking-[0.11em] text-[#F4DE96] truncate"
+            className="text-sm font-bold tracking-[0.11em] festive-accent-text truncate"
             style={{ fontFamily: 'var(--font-display)' }}
           >
             {appName}

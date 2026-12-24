@@ -11,6 +11,7 @@ import type {
   VoiceLanguage,
 } from '../types/chat';
 import { sanitizeStoredScheduledMessages } from './scheduledMessages';
+import { FESTIVAL_THEMES, type FestivalMode } from './festivalTheme';
 
 export const DEFAULT_PIN = '1234';
 export const DEFAULT_APP_NAME = 'MR SOLANKI AI';
@@ -56,6 +57,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoSendVoice: true,
   wakeWordEnabled: false,
   skipPinOnLaunch: false,
+  festivalMode: 'auto',
 };
 
 export function getLanguageOption(code: VoiceLanguage): LanguageOption {
@@ -201,6 +203,12 @@ export function sanitizeStoredSettings(raw: unknown): AppSettings {
   const skipPinOnLaunch =
     typeof obj.skipPinOnLaunch === 'boolean' ? obj.skipPinOnLaunch : false;
 
+  const festivalMode: FestivalMode =
+    typeof obj.festivalMode === 'string' &&
+    (obj.festivalMode === 'auto' || obj.festivalMode in FESTIVAL_THEMES)
+      ? (obj.festivalMode as FestivalMode)
+      : 'auto';
+
   return {
     appName,
     customLogo,
@@ -210,6 +218,7 @@ export function sanitizeStoredSettings(raw: unknown): AppSettings {
     autoSendVoice,
     wakeWordEnabled,
     skipPinOnLaunch,
+    festivalMode,
   };
 }
 
