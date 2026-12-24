@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   OWNER_EMAIL,
+  isAndroidWebView,
   isOwnerAccount,
   mergeOwnerProtectedSettings,
 } from './ownerAccess.ts';
@@ -78,3 +79,26 @@ test('mergeOwnerProtectedSettings allows verified owner to update all fields', (
 
   assert.deepEqual(mergeOwnerProtectedSettings(baseSettings, updated, true), updated);
 });
+
+test('isAndroidWebView detects Android WebView UA accurately without matching Chrome', () => {
+  assert.equal(
+    isAndroidWebView(
+      'Mozilla/5.0 (Linux; Android 14; V2318 Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36'
+    ),
+    true
+  );
+  assert.equal(
+    isAndroidWebView(
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36'
+    ),
+    false
+  );
+  assert.equal(
+    isAndroidWebView(
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+    ),
+    false
+  );
+  assert.equal(isAndroidWebView(''), false);
+});
+

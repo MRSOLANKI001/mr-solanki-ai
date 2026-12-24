@@ -38,3 +38,19 @@ export function mergeOwnerProtectedSettings(
     skipPinOnLaunch: previous.skipPinOnLaunch,
   };
 }
+
+/**
+ * Detects whether the app is running inside an Android WebView (such as the
+ * floating-bubble APK wrapper), where Google blocks OAuth popups.
+ */
+export function isAndroidWebView(userAgent?: string): boolean {
+  const ua =
+    userAgent !== undefined
+      ? userAgent
+      : typeof navigator !== 'undefined'
+        ? navigator.userAgent
+        : '';
+  if (!ua || !/android/i.test(ua)) return false;
+  return /;\s*wv\)/i.test(ua);
+}
+

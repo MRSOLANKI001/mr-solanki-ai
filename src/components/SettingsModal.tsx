@@ -53,6 +53,7 @@ import {
   type AppIncident,
   type ServerHealthSnapshot,
 } from '../utils/selfHealing';
+import { isAndroidWebView } from '../utils/ownerAccess';
 
 export interface GoogleAccountProfile {
   displayName: string | null;
@@ -384,8 +385,8 @@ export function SettingsModal({
         {/* Scrollable Body */}
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
           <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6">
-            {/* Section 0: Signed-in Google Account (only shown when already connected) */}
-            {googleUser && (
+            {/* Section 0: Google / Owner Account */}
+            {googleUser ? (
               <section
                 className="p-4 rounded-2xl bg-[#060D1F] border border-[#D4AF37]/30 space-y-3"
                 data-testid="settings-google-account"
@@ -439,6 +440,59 @@ export function SettingsModal({
                   </button>
                 </div>
               </section>
+            ) : (
+              <section
+                className="p-4 rounded-2xl bg-[#060D1F] border border-[#D4AF37]/28 space-y-3"
+                data-testid="settings-owner-login-card"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-semibold text-[#F4DE96] flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-[#E5C158] shrink-0" aria-hidden="true" />
+                      <span>Owner Account</span>
+                    </h3>
+                    <p className="text-[11px] text-[#94A3B8] leading-snug mt-1">
+                      Sign in with your verified Google account to unlock Branding, Logo, PIN &amp; System Health. Regular users need no login.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {isAndroidWebView() ? (
+                    <a
+                      href={`${typeof window !== 'undefined' ? window.location.origin : ''}/?owner=1&open_browser=1`}
+                      data-testid="settings-owner-open-chrome-btn"
+                      className="min-h-[42px] px-4 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#E5C158] text-[#060D1F] text-xs font-bold inline-flex items-center gap-1.5 shadow-sm hover:brightness-105 transition"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Open in Chrome for Owner Sign-In</span>
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isSigningInGoogle}
+                      onClick={() => void onGoogleSignIn()}
+                      data-testid="settings-owner-signin-btn"
+                      className="min-h-[42px] px-4 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#E5C158] text-[#060D1F] text-xs font-bold inline-flex items-center gap-1.5 shadow-sm hover:brightness-105 transition disabled:opacity-60"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{isSigningInGoogle ? 'Signing in...' : 'Owner Sign-In with Google'}</span>
+                    </button>
+                  )}
+                </div>
+                {isAndroidWebView() && (
+                  <p className="text-[10.5px] text-[#94A3B8] leading-snug">
+                    Google blocks sign-in popups inside Android APK WebViews — Chrome opens your Owner controls safely.
+                  </p>
+                )}
+                {authNotice && (
+                  <p
+                    role="alert"
+                    className="rounded-xl bg-rose-950/40 border border-rose-400/35 px-3 py-2 text-[11px] text-rose-100 leading-snug"
+                  >
+                    {authNotice}
+                  </p>
+                )}
+              </section>
             )}
 
             {/* Section 1: App Branding */}
@@ -457,32 +511,9 @@ export function SettingsModal({
               </div>
 
               {!isOwner && (
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[11px] text-[#94A3B8] leading-snug">
-                      Managed by <span className="text-[#F4DE96] font-medium">Owner</span>. No sign-in needed to use the assistant.
-                    </p>
-                    {!googleUser && (
-                      <button
-                        type="button"
-                        disabled={isSigningInGoogle}
-                        onClick={() => void onGoogleSignIn()}
-                        data-testid="settings-owner-signin-btn"
-                        className="text-[11px] font-medium text-[#94A3B8] hover:text-[#F4DE96] underline underline-offset-2 transition-colors disabled:opacity-60 whitespace-nowrap"
-                      >
-                        {isSigningInGoogle ? 'Signing in...' : 'Owner sign-in'}
-                      </button>
-                    )}
-                  </div>
-                  {authNotice && (
-                    <p
-                      role="alert"
-                      className="rounded-xl bg-rose-950/40 border border-rose-400/35 px-3 py-2 text-[11px] text-rose-100 leading-snug"
-                    >
-                      {authNotice}
-                    </p>
-                  )}
-                </div>
+                <p className="text-[11px] text-[#94A3B8] leading-snug">
+                  Managed by <span className="text-[#F4DE96] font-medium">Owner</span>. Sign in at the top to edit branding or PIN.
+                </p>
               )}
 
               <div>

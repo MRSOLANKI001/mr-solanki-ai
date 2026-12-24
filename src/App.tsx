@@ -403,6 +403,18 @@ export default function App() {
     return unsubscribe;
   }, []);
 
+  // Direct link shortcut: /?owner=1 opens Settings straight to the Owner Account sign-in card
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('owner') === '1') {
+        setIsSettingsOpen(true);
+      }
+    } catch {
+      // Ignore URL parsing errors in restricted environments
+    }
+  }, []);
+
   const hasGoogleToken = googleTokenVersion >= 0 && Boolean(getGoogleAccessToken());
 
   const handleSheetsAuthExpiry = useCallback((message?: string) => {

@@ -7,6 +7,7 @@ import {
   type User,
 } from 'firebase/auth';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { isAndroidWebView } from './ownerAccess';
 
 export const GOOGLE_BASIC_SCOPES = [
   'https://www.googleapis.com/auth/userinfo.email',
@@ -67,6 +68,11 @@ export async function signInWithGoogleAccount(includeSheetsScopes = false): Prom
   user: User;
   accessToken: string | null;
 }> {
+  if (isAndroidWebView()) {
+    const err = new Error('Google sign-in is blocked inside the Android APK viewer. Please tap "Open in Chrome" to sign in securely.');
+    (err as Error & { code?: string }).code = 'auth/webview-unsupported';
+    throw err;
+  }
   const result = await signInWithPopup(
     auth,
     includeSheetsScopes ? sheetsProvider : basicProvider
@@ -100,6 +106,8 @@ export function formatGoogleAuthError(
     case 'auth/popup-closed-by-user':
     case 'auth/cancelled-popup-request':
       return 'Google sign-in was cancelled. Tap the button again to connect.';
+    case 'auth/webview-unsupported':
+      return 'Google blocks sign-in inside the Android APK screen. Tap "Open in Chrome" below to sign in to your Owner account securely.';
     case 'auth/popup-blocked':
       return 'Pop-up was blocked by your browser. Please allow pop-ups and try again.';
     case 'auth/network-request-failed':

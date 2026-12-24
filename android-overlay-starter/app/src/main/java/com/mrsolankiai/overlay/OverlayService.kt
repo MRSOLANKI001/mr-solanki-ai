@@ -395,11 +395,30 @@ class OverlayService : Service() {
     private fun launchOutsideOverlay(uri: Uri): Boolean {
         val scheme = uri.scheme.orEmpty().lowercase()
         val host = uri.host.orEmpty().lowercase()
-        if ((scheme == "https" || scheme == "http") && host == AppConfig.APP_HOST) {
+        val openInBrowser = uri.getQueryParameter("open_browser") == "1"
+        if (!openInBrowser && (scheme == "https" || scheme == "http") && host == AppConfig.APP_HOST) {
             return false
         }
-        // Collapse panel back to the golden bubble so user immediately sees YouTube/WhatsApp
+        // Collapse panel back to the golden bubble so user immediately sees Chrome/YouTube/WhatsApp
         togglePanel(false)
+        if (openInBrowser && (scheme == "https" || scheme == "http")) {
+            val builder = uri.buildUpon().clearQuery()
+            for (name in uri.queryParameterNames) {
+                if (name != "open_browser") {
+                    for (value in uri.getQueryParameters(name)) {
+                        builder.appendQueryParameter(name, value)
+                    }
+                }
+            }
+            return try {
+                startActivity(
+                    Intent(Intent.ACTION_VIEW, builder.build()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                true
+            } catch (_: ActivityNotFoundException) {
+                true
+            }
+        }
         return try {
             val intent = if (scheme == "intent") {
                 Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME).apply {

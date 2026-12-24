@@ -452,9 +452,24 @@ class MainActivity : AppCompatActivity() {
         val scheme = uri.scheme.orEmpty().lowercase()
         val host = uri.host.orEmpty().lowercase()
 
-        // Keep MR SOLANKI AI inside this WebView
-        if ((scheme == "https" || scheme == "http") && host == AppConfig.APP_HOST) {
+        val openInBrowser = uri.getQueryParameter("open_browser") == "1"
+
+        // Keep MR SOLANKI AI inside this WebView unless explicitly handing off to Chrome (e.g. Owner Sign-In)
+        if (!openInBrowser && (scheme == "https" || scheme == "http") && host == AppConfig.APP_HOST) {
             return false
+        }
+
+        if (openInBrowser && (scheme == "https" || scheme == "http")) {
+            val cleanUri = stripOpenBrowserParam(uri)
+            return try {
+                startActivity(
+                    Intent(Intent.ACTION_VIEW, cleanUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                true
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this, "No browser found to open link.", Toast.LENGTH_SHORT).show()
+                true
+            }
         }
 
         // Handle intent:// URLs safely (strip component/selector to prevent Intent Redirection)
@@ -496,6 +511,18 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "No app found to open this link.", Toast.LENGTH_SHORT).show()
             true
         }
+    }
+
+    private fun stripOpenBrowserParam(uri: Uri): Uri {
+        val builder = uri.buildUpon().clearQuery()
+        for (name in uri.queryParameterNames) {
+            if (name != "open_browser") {
+                for (value in uri.getQueryParameters(name)) {
+                    builder.appendQueryParameter(name, value)
+                }
+            }
+        }
+        return builder.build()
     }
 
     private fun updateStatusUi() {
