@@ -130,25 +130,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          NOTES="MR SOLANKI AI v2.2.0 — Signed Release Floating Bubble APK
+          NOTES="MR SOLANKI AI v2.3.0 — Always-On Hello Mic & Signed Release APK
 
-          Security Fixes in v2.2.0:
-          - Fixed Unsafe Intent Redirection (stripped component/selector, enforced CATEGORY_BROWSABLE & http/https fallback)
-          - Enforced strict HTTPS origin verification for Microphone permission
-          - Disabled automatic JS popup windows (javaScriptCanOpenWindowsAutomatically=false)
-          - Added Android 12-15 data_extraction_rules.xml + allowBackup=false + HTTPS-only network_security_config.xml
-          - Properly signed Release APK (isDebuggable=false, RSA-4096 V1+V2 signing) + Play Store .aab bundle
-          - 7 Royal 3D Adaptive Festival Launcher Icons + golden shield emblem + Excel/CSV picker + auto-retry shield
+          New in v2.3.0:
+          - Always-On 'Hello' Wake-Word Mic (Android 14-15 FOREGROUND_SERVICE_MICROPHONE compliant)
+          - Automatically listens while phone is unlocked & pauses when locked/screen off (saves battery)
+          - Say 'Hello' (English, Gujarati, or Hindi) to pop open the floating AI & start listening immediately; say 'Hello + command' to run it right away
+          - Includes Always 'Hello' Mic ON/OFF toggle bar in the app
+          - All v2.2.0 security fixes, 7 Royal Adaptive Festival Icons, Chrome Owner Sign-In bridge & Play Store .aab bundle
 
           How to install:
           1. Download MR-SOLANKI-AI.apk on your Android phone
           2. Tap the file -> allow 'Install unknown apps' if prompted
-          3. On Vivo/iQOO/Oppo/Xiaomi if 'Risk detected' appears: tap 'Risk details' -> 'Install anyway'. On Play Protect: tap 'More details' -> 'Install anyway'. (Direct APKs outside Play Store always trigger a standard sideload notice until published on Play Store/V-Appstore.)
+          3. On Vivo/iQOO/Oppo/Xiaomi if 'Risk detected' appears: tap 'Risk details' -> 'Install anyway'. On Play Protect: tap 'More details' -> 'Install anyway'.
           4. Open app -> tap 'Allow & Start' -> grant Microphone, Notifications & Display over other apps"
 
           if gh release view latest-apk >/dev/null 2>&1; then
             gh release upload latest-apk MR-SOLANKI-AI.apk --clobber
-            gh release edit latest-apk --title "MR SOLANKI AI v2.2.0 — Signed Release Android APK" --notes "$NOTES"
+            gh release edit latest-apk --title "MR SOLANKI AI v2.3.0 — Always-On Hello Mic Android APK" --notes "$NOTES"
           else
-            gh release create latest-apk MR-SOLANKI-AI.apk --title "MR SOLANKI AI v2.2.0 — Signed Release Android APK" --notes "$NOTES" --latest
+            gh release create latest-apk MR-SOLANKI-AI.apk --title "MR SOLANKI AI v2.3.0 — Always-On Hello Mic Android APK" --notes "$NOTES" --latest
           fi

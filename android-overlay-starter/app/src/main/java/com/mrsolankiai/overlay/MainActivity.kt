@@ -196,6 +196,75 @@ class MainActivity : AppCompatActivity() {
         bar.addView(toggleBubbleButton)
         bar.addView(stopButton)
 
+        // Compact Always-On "Hello" Mic toggle strip (auto-pauses when screen is locked)
+        val wakePrefs = getSharedPreferences(AppConfig.PREFS_WAKE, MODE_PRIVATE)
+        var helloMicOn = wakePrefs.getBoolean(AppConfig.KEY_HELLO_MIC_ENABLED, true)
+
+        val helloBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(bgColor)
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+        }
+
+        val helloLabel = TextView(this).apply {
+            text = if (helloMicOn) {
+                "Always \"Hello\" Mic: ON · Ready while unlocked"
+            } else {
+                "Always \"Hello\" Mic: OFF"
+            }
+            setTextColor(if (helloMicOn) accentLightColor else Color.parseColor("#94A3B8"))
+            textSize = 11f
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        val helloToggleBtn = Button(this).apply {
+            text = if (helloMicOn) "Turn OFF" else "Turn ON"
+            isAllCaps = false
+            textSize = 11f
+            setTextColor(if (helloMicOn) bgColor else accentLightColor)
+            setPadding(dp(12), dp(4), dp(12), dp(4))
+            minHeight = 0
+            minimumHeight = 0
+            background = GradientDrawable().apply {
+                setColor(if (helloMicOn) accentColor else surfaceColor)
+                setStroke(dp(1), accentColor)
+                cornerRadius = dp(8).toFloat()
+            }
+            setOnClickListener {
+                helloMicOn = !helloMicOn
+                wakePrefs.edit().putBoolean(AppConfig.KEY_HELLO_MIC_ENABLED, helloMicOn).apply()
+                helloLabel.text = if (helloMicOn) {
+                    "Always \"Hello\" Mic: ON · Ready while unlocked"
+                } else {
+                    "Always \"Hello\" Mic: OFF"
+                }
+                helloLabel.setTextColor(if (helloMicOn) accentLightColor else Color.parseColor("#94A3B8"))
+                text = if (helloMicOn) "Turn OFF" else "Turn ON"
+                setTextColor(if (helloMicOn) bgColor else accentLightColor)
+                background = GradientDrawable().apply {
+                    setColor(if (helloMicOn) accentColor else surfaceColor)
+                    setStroke(dp(1), accentColor)
+                    cornerRadius = dp(8).toFloat()
+                }
+                if (Settings.canDrawOverlays(this@MainActivity)) {
+                    val toggleIntent = Intent(this@MainActivity, OverlayService::class.java).apply {
+                        action = AppConfig.ACTION_TOGGLE_WAKE_MIC
+                        putExtra(AppConfig.KEY_HELLO_MIC_ENABLED, helloMicOn)
+                    }
+                    ContextCompat.startForegroundService(this@MainActivity, toggleIntent)
+                }
+                Toast.makeText(
+                    this@MainActivity,
+                    if (helloMicOn) "Always \"Hello\" Mic ON (active when unlocked)" else "Always \"Hello\" Mic OFF",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+
+        helloBar.addView(helloLabel)
+        helloBar.addView(helloToggleBtn)
+
         // Content stack holding WebView + resilient dark-navy offline retry overlay
         val webContainer = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -378,6 +447,7 @@ class MainActivity : AppCompatActivity() {
         webContainer.addView(offlineOverlay)
 
         root.addView(bar)
+        root.addView(helloBar)
         root.addView(webContainer)
         setContentView(root)
 

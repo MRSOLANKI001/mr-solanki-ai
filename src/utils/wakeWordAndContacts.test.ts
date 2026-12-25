@@ -28,6 +28,22 @@ test('parseWakeWordPhrase triggers on English, Gujarati, Hindi, and custom app n
   assert.equal(custom.triggered, true);
   assert.equal(custom.commandAfterWake, 'open maps');
 
+  const helloOnly = parseWakeWordPhrase('Hello');
+  assert.equal(helloOnly.triggered, true);
+  assert.equal(helloOnly.commandAfterWake, '');
+
+  const helloCmd = parseWakeWordPhrase('Hello YouTube khol');
+  assert.equal(helloCmd.triggered, true);
+  assert.equal(helloCmd.commandAfterWake, 'YouTube khol');
+
+  const guHello = parseWakeWordPhrase('હેલો પાપા ને કોલ કર');
+  assert.equal(guHello.triggered, true);
+  assert.equal(guHello.commandAfterWake, 'પાપા ને કોલ કર');
+
+  const hiHello = parseWakeWordPhrase('हेलो आज का मौसम बताओ');
+  assert.equal(hiHello.triggered, true);
+  assert.equal(hiHello.commandAfterWake, 'आज का मौसम बताओ');
+
   const nonWake = parseWakeWordPhrase('What is the weather in Surat?');
   assert.equal(nonWake.triggered, false);
 });

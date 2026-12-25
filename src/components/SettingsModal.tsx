@@ -155,6 +155,7 @@ export function SettingsModal({
   // Clear history two-step confirmation
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [copiedApkShare, setCopiedApkShare] = useState(false);
+  const [copiedOwnerLink, setCopiedOwnerLink] = useState(false);
   const apkGuide = getApkInstallGuide(language);
 
   // Owner-only health & auto-recovery report state
@@ -430,6 +431,15 @@ export function SettingsModal({
                   )}
                 </div>
 
+                {!isOwner && (
+                  <p
+                    data-testid="settings-non-owner-notice"
+                    className="rounded-xl bg-amber-950/35 border border-amber-400/35 px-3 py-2 text-[11px] text-amber-100 leading-snug"
+                  >
+                    This Google account does not have Owner access. Tap <strong>Switch / Sign Out</strong> and sign in with your Owner Google account.
+                  </p>
+                )}
+
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
@@ -458,14 +468,35 @@ export function SettingsModal({
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {isAndroidWebView() ? (
-                    <a
-                      href={`${typeof window !== 'undefined' ? window.location.origin : ''}/?owner=1&open_browser=1`}
-                      data-testid="settings-owner-open-chrome-btn"
-                      className="min-h-[42px] px-4 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#E5C158] text-[#060D1F] text-xs font-bold inline-flex items-center gap-1.5 shadow-sm hover:brightness-105 transition"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Open in Chrome for Owner Sign-In</span>
-                    </a>
+                    <>
+                      <a
+                        href={`${typeof window !== 'undefined' ? window.location.origin : ''}/?owner=1&open_browser=1`}
+                        data-testid="settings-owner-open-chrome-btn"
+                        className="min-h-[42px] px-4 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#E5C158] text-[#060D1F] text-xs font-bold inline-flex items-center gap-1.5 shadow-sm hover:brightness-105 transition"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Open in Chrome for Owner Sign-In</span>
+                      </a>
+                      <button
+                        type="button"
+                        data-testid="settings-owner-copy-link-btn"
+                        onClick={() => {
+                          const ownerUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/?owner=1`;
+                          void navigator.clipboard?.writeText(ownerUrl).then(() => {
+                            setCopiedOwnerLink(true);
+                            window.setTimeout(() => setCopiedOwnerLink(false), 2200);
+                          });
+                        }}
+                        className="min-h-[42px] px-3 rounded-xl border border-[#24396B] text-xs font-medium text-[#CBD5E1] hover:text-[#F4DE96] hover:border-[#E5C158]/50 inline-flex items-center gap-1.5"
+                      >
+                        {copiedOwnerLink ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        <span>{copiedOwnerLink ? 'Copied!' : 'Copy Chrome Link'}</span>
+                      </button>
+                    </>
                   ) : (
                     <button
                       type="button"
@@ -479,9 +510,14 @@ export function SettingsModal({
                     </button>
                   )}
                 </div>
+                {isSigningInGoogle && !isAndroidWebView() && (
+                  <p className="text-[10.5px] text-[#E5C158] leading-snug">
+                    Google Sign-In window opened — select your Owner Gmail account there (check browser tabs or allow pop-ups if hidden).
+                  </p>
+                )}
                 {isAndroidWebView() && (
                   <p className="text-[10.5px] text-[#94A3B8] leading-snug">
-                    Google blocks sign-in popups inside Android APK WebViews — Chrome opens your Owner controls safely.
+                    Google blocks sign-in popups inside Android APK WebViews — tap <strong>Open in Chrome</strong> (or <strong>Copy Chrome Link</strong> on older APKs) to sign in securely.
                   </p>
                 )}
                 {authNotice && (

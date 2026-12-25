@@ -49,23 +49,40 @@ class OverlayService : Service() {
     private lateinit var panelParams: WindowManager.LayoutParams
     private var isPanelOpen = false
 
+    private var wakeListener: HelloWakeListener? = null
+    private var isHelloMicEnabled = true
+
     override fun onCreate() {
         super.onCreate()
         FestivalThemeManager.applyLauncherIconForToday(this)
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val prefs = getSharedPreferences(AppConfig.PREFS_WAKE, Context.MODE_PRIVATE)
+        isHelloMicEnabled = prefs.getBoolean(AppConfig.KEY_HELLO_MIC_ENABLED, true)
         startForegroundNotification()
         if (Settings.canDrawOverlays(this)) {
             createBubbleView()
             createPanelView()
+            initHelloWakeListener()
         } else {
             stopSelf()
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == AppConfig.ACTION_STOP_OVERLAY) {
-            stopSelf()
-            return START_NOT_STICKY
+        when (intent?.action) {
+            AppConfig.ACTION_STOP_OVERLAY -> {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            AppConfig.ACTION_TOGGLE_WAKE_MIC -> {
+                val prefs = getSharedPreferences(AppConfig.PREFS_WAKE, Context.MODE_PRIVATE)
+                isHelloMicEnabled = intent.getBooleanExtra(
+                    AppConfig.KEY_HELLO_MIC_ENABLED,
+                    prefs.getBoolean(AppConfig.KEY_HELLO_MIC_ENABLED, true)
+                )
+                wakeListener?.setEnabled(isHelloMicEnabled)
+                startForegroundNotification()
+            }
         }
         return START_STICKY
     }
@@ -79,7 +96,7 @@ class OverlayService : Service() {
             "Floating AI Bubble",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Keeps MR SOLANKI AI floating over other apps"
+            description = "Keeps MR SOLANKI AI floating and listening for Hello while unlocked"
         }
         manager.createNotificationChannel(channel)
 
@@ -97,9 +114,19 @@ class OverlayService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val hasMic = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        val bodyText = if (isHelloMicEnabled && hasMic) {
+            "Say 'Hello' anytime while unlocked, or tap the golden bubble"
+        } else {
+            "Tap the golden AI bubble anytime over other apps"
+        }
+
         val notification: Notification = NotificationCompat.Builder(this, AppConfig.NOTIFICATION_CHANNEL_ID)
-            .setContentTitle("MR SOLANKI AI is floating")
-            .setContentText("Tap the golden AI bubble anytime over other apps")
+            .setContentTitle(if (isHelloMicEnabled && hasMic) "MR SOLANKI AI · Hello Mic ON" else "MR SOLANKI AI is floating")
+            .setContentText(bodyText)
             .setSmallIcon(R.drawable.ic_stat_solanki)
             .setContentIntent(openAppIntent)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopIntent)
@@ -107,13 +134,68 @@ class OverlayService : Service() {
             .build()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                AppConfig.NOTIFICATION_ID,
-                notification,
+            val fgType = if (hasMic) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            } else {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            )
+            }
+            startForeground(AppConfig.NOTIFICATION_ID, notification, fgType)
         } else {
             startForeground(AppConfig.NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun initHelloWakeListener() {
+        wakeListener?.destroy()
+        wakeListener = HelloWakeListener(this) { commandAfterWake ->
+            onHelloWakeDetected(commandAfterWake)
+        }.apply {
+            setEnabled(isHelloMicEnabled)
+            start()
+        }
+    }
+
+    private fun onHelloWakeDetected(commandAfterWake: String) {
+        togglePanel(true)
+        val web = miniWebView ?: return
+        val escapedCmd = commandAfterWake
+            .replace("\\", "\\\\")
+            .replace("'", "\\'")
+            .replace("\n", " ")
+        if (escapedCmd.isNotEmpty()) {
+            val js = """
+                (function() {
+                  var box = document.querySelector('textarea, input[aria-label^="Message input"]');
+                  if (box) {
+                    var setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set
+                      || Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+                    if (setter) setter.call(box, '$escapedCmd');
+                    else box.value = '$escapedCmd';
+                    box.dispatchEvent(new Event('input', { bubbles: true }));
+                    setTimeout(function() {
+                      var send = document.querySelector('button[aria-label="Send message"]');
+                      if (send && !send.disabled) send.click();
+                    }, 180);
+                    return 'sent';
+                  }
+                  return 'no-box';
+                })();
+            """.trimIndent()
+            web.evaluateJavascript(js, null)
+        } else {
+            val js = """
+                (function() {
+                  var mic = document.querySelector('button[aria-label^="Start voice input"]');
+                  if (mic && !mic.disabled) { mic.click(); return 'mic'; }
+                  return 'no-mic';
+                })();
+            """.trimIndent()
+            web.evaluateJavascript(js) { result ->
+                if (result == null || result.contains("no-mic")) {
+                    web.loadUrl("${AppConfig.APP_URL}/?voice=1")
+                }
+            }
         }
     }
 
@@ -381,7 +463,11 @@ class OverlayService : Service() {
         isPanelOpen = next
         val panel = panelView ?: return
         if (isPanelOpen) {
-            windowManager.addView(panel, panelParams)
+            wakeListener?.setPausedForPanel(true)
+            try {
+                windowManager.addView(panel, panelParams)
+            } catch (_: IllegalStateException) {
+            }
             bubbleView?.visibility = View.GONE
         } else {
             try {
@@ -389,6 +475,7 @@ class OverlayService : Service() {
             } catch (_: IllegalArgumentException) {
             }
             bubbleView?.visibility = View.VISIBLE
+            wakeListener?.setPausedForPanel(false)
         }
     }
 
@@ -453,6 +540,8 @@ class OverlayService : Service() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
+        wakeListener?.destroy()
+        wakeListener = null
         try {
             panelView?.let { if (it.isAttachedToWindow) windowManager.removeView(it) }
         } catch (_: Exception) {

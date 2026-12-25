@@ -126,7 +126,12 @@ export function PinLockScreen({
 
         <p className="mt-2 text-sm text-[#94A3B8] text-center flex items-center gap-1.5">
           <Lock className="w-3.5 h-3.5" style={{ color: festivalTheme?.accent ?? 'var(--fest-accent)' }} aria-hidden="true" />
-          <span>Enter 4-digit PIN to unlock</span>
+          <span>
+            {typeof window !== 'undefined' &&
+            new URLSearchParams(window.location.search).get('owner') === '1'
+              ? 'Enter PIN to open Owner Account'
+              : 'Enter 4-digit PIN to unlock'}
+          </span>
         </p>
 
         {/* PIN Dot Indicators */}

@@ -34,6 +34,12 @@ const BASE_WAKE_PHRASES = [
   'हे मिस्टर सोलंकी',
   'हे सोलंकी',
   'सोलंकी एआई',
+  'hello',
+  'helo',
+  'hallo',
+  'હેલો',
+  'હેલ્લો',
+  'हेलो',
 ];
 
 function escapeRegex(value: string): string {
