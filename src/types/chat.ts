@@ -185,5 +185,6 @@ export interface AppSettings {
   autoSendVoice: boolean;
   wakeWordEnabled: boolean;
   skipPinOnLaunch: boolean;
+  ownerPinEnabled?: boolean;
   festivalMode?: FestivalMode;
 }

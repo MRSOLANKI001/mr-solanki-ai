@@ -12,6 +12,7 @@ import {
   sanitizeStoredSessions,
   sanitizeStoredSettings,
   shouldAutoSpeakReply,
+  shouldRequirePinOnLaunch,
   stripMarkdownForSpeech,
   validatePinAttempt,
   validatePinChange,
@@ -98,6 +99,18 @@ test('Storage sanitizers recover gracefully from corrupt or partial JSON', () =>
   assert.equal(settings.pin, DEFAULT_PIN);
   assert.equal(settings.language, 'en-US');
   assert.equal(settings.autoSpeak, true);
+  assert.equal(settings.ownerPinEnabled, false);
+  assert.equal(settings.skipPinOnLaunch, true);
+  assert.equal(shouldRequirePinOnLaunch(settings), false);
+
+  const legacySettings = sanitizeStoredSettings({ skipPinOnLaunch: false });
+  assert.equal(legacySettings.ownerPinEnabled, false);
+  assert.equal(legacySettings.skipPinOnLaunch, true);
+  assert.equal(shouldRequirePinOnLaunch(legacySettings), false);
+
+  const ownerLocked = sanitizeStoredSettings({ ownerPinEnabled: true, skipPinOnLaunch: false });
+  assert.equal(ownerLocked.ownerPinEnabled, true);
+  assert.equal(shouldRequirePinOnLaunch(ownerLocked), true);
 
   const sessions = sanitizeStoredSessions([
     null,

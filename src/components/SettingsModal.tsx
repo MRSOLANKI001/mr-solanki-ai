@@ -18,7 +18,6 @@ import {
   Upload,
   Volume2,
   X,
-  Zap,
 } from './Icons';
 import type { AppSettings, SavedContact, VoiceLanguage } from '../types/chat';
 import {
@@ -126,7 +125,7 @@ export function SettingsModal({
   const [autoSpeak, setAutoSpeak] = useState(settings.autoSpeak);
   const [autoSendVoice, setAutoSendVoice] = useState(settings.autoSendVoice);
   const [wakeWordEnabled, setWakeWordEnabled] = useState(settings.wakeWordEnabled);
-  const [skipPinOnLaunch, setSkipPinOnLaunch] = useState(settings.skipPinOnLaunch);
+  const [ownerPinEnabled, setOwnerPinEnabled] = useState(Boolean(settings.ownerPinEnabled));
   const [festivalMode, setFestivalMode] = useState<FestivalMode>(
     settings.festivalMode ?? 'auto'
   );
@@ -319,11 +318,12 @@ export function SettingsModal({
       return;
     }
     setActivePin(newPinInput);
+    setOwnerPinEnabled(true);
     setCurrentPinInput('');
     setNewPinInput('');
     setConfirmPinInput('');
     setShowPinForm(false);
-    setPinSavedMessage('PIN updated. Click Save Changes to apply.');
+    setPinSavedMessage('PIN updated and enabled. Click Save Changes to apply.');
   };
 
   const handleSubmit = (event: FormEvent) => {
@@ -343,7 +343,12 @@ export function SettingsModal({
         autoSpeak,
         autoSendVoice,
         wakeWordEnabled,
-        skipPinOnLaunch: isOwner ? skipPinOnLaunch : settings.skipPinOnLaunch,
+        ownerPinEnabled: isOwner ? ownerPinEnabled : settings.ownerPinEnabled,
+        skipPinOnLaunch: isOwner
+          ? ownerPinEnabled
+            ? false
+            : true
+          : settings.skipPinOnLaunch,
         festivalMode,
       },
       localContacts
@@ -765,37 +770,6 @@ export function SettingsModal({
               <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-[#F4F6FA] flex items-center gap-1.5">
-                    <Zap className="w-4 h-4 text-[#E5C158]" aria-hidden="true" />
-                    <span>Fast Hands-Free Launch (Skip PIN)</span>
-                  </p>
-                  <p className="text-xs text-[#94A3B8] mt-0.5">
-                    Open straight into voice mode when launching via &quot;Hey Google, open MR SOLANKI AI&quot; or your Home Screen shortcut.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  disabled={!isOwner}
-                  aria-checked={skipPinOnLaunch}
-                  aria-label="Fast Hands-Free Launch Skip PIN"
-                  onClick={() => {
-                    if (isOwner) setSkipPinOnLaunch((prev) => !prev);
-                  }}
-                  className={`relative w-12 h-7 rounded-full transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5C158] disabled:opacity-45 disabled:cursor-not-allowed ${
-                    skipPinOnLaunch ? 'bg-[#D4AF37]' : 'bg-[#1C2E56]'
-                  }`}
-                >
-                  <span
-                    className={`block w-5 h-5 rounded-full bg-[#060D1F] shadow-sm transition-transform duration-150 ${
-                      skipPinOnLaunch ? 'translate-x-6' : 'translate-x-1'
-                    }`}
-                  />
-                </button>
-              </div>
-
-              <div className="flex items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-[#F4F6FA] flex items-center gap-1.5">
                     <Volume2 className="w-4 h-4 text-[#E5C158]" aria-hidden="true" />
                     <span>Auto-read AI replies</span>
                   </p>
@@ -953,35 +927,66 @@ export function SettingsModal({
             <hr className="border-[#D4AF37]/14" />
 
             {/* Section 4: PIN Lock Security */}
-            <section className="space-y-3">
+            <section className="space-y-3" data-testid="settings-pin-section">
               <div className="flex items-center justify-between gap-3">
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-sm font-semibold text-[#F4F6FA] flex items-center gap-1.5">
-                    <span>4-Digit PIN Lock</span>
+                    <span>4-Digit PIN Lock (Owner Only)</span>
                     {!isOwner && <Lock className="w-3.5 h-3.5 text-[#E5C158]" aria-hidden="true" />}
                   </h3>
                   <p className="text-xs text-[#94A3B8] mt-0.5">
                     {isOwner
-                      ? 'Change the PIN required to unlock your chat.'
-                      : 'Owner only can change the unlock PIN.'}
+                      ? ownerPinEnabled
+                        ? 'PIN lock is ON — users will enter your PIN when opening the app.'
+                        : 'PIN lock is OFF — app and APK open directly without asking for a PIN.'
+                      : ownerPinEnabled
+                        ? 'Owner has enabled the unlock PIN.'
+                        : 'PIN lock is OFF. Only the Owner can enable a launch PIN.'}
                   </p>
                 </div>
                 <button
                   type="button"
+                  role="switch"
                   disabled={!isOwner}
-                  data-testid="change-pin-btn"
+                  data-testid="toggle-owner-pin-btn"
+                  aria-checked={ownerPinEnabled}
+                  aria-label="Require 4-digit PIN on launch"
                   onClick={() => {
                     if (!isOwner) return;
-                    setShowPinForm((prev) => !prev);
-                    setPinError(null);
+                    setOwnerPinEnabled((prev) => !prev);
                   }}
-                  aria-expanded={showPinForm && isOwner}
-                  className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[#24396B] text-xs font-medium text-[#F4DE96] hover:border-[#D4AF37]/50 flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5C158] disabled:opacity-45 disabled:cursor-not-allowed"
+                  className={`relative w-12 h-7 rounded-full transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5C158] disabled:opacity-45 disabled:cursor-not-allowed ${
+                    ownerPinEnabled ? 'bg-[#D4AF37]' : 'bg-[#1C2E56]'
+                  }`}
                 >
-                  <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{showPinForm && isOwner ? 'Hide' : 'Change PIN'}</span>
+                  <span
+                    className={`block w-5 h-5 rounded-full bg-[#060D1F] shadow-sm transition-transform duration-150 ${
+                      ownerPinEnabled ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
                 </button>
               </div>
+
+              {isOwner && (
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs text-[#CBD5E1]">
+                    {ownerPinEnabled ? 'Change your 4-digit unlock PIN' : 'Set a custom 4-digit PIN (turns lock ON)'}
+                  </p>
+                  <button
+                    type="button"
+                    data-testid="change-pin-btn"
+                    onClick={() => {
+                      setShowPinForm((prev) => !prev);
+                      setPinError(null);
+                    }}
+                    aria-expanded={showPinForm}
+                    className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#24396B] text-xs font-medium text-[#F4DE96] hover:border-[#D4AF37]/50 flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5C158]"
+                  >
+                    <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{showPinForm ? 'Hide' : ownerPinEnabled ? 'Change PIN' : 'Set PIN'}</span>
+                  </button>
+                </div>
+              )}
 
               {pinSavedMessage && (
                 <p className="text-xs text-[#F4DE96] flex items-center gap-1.5">

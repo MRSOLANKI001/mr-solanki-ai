@@ -31,14 +31,15 @@ test('getApkInstallGuide returns 5 clear steps in en, gu, and hi', () => {
     const guide = getApkInstallGuide(lang);
     assert.equal(guide.steps.length, 5);
     assert.ok(guide.downloadBtn.includes('MR-SOLANKI-AI.apk'));
-    assert.ok(guide.securityNote.includes('1234'));
+    assert.ok(guide.securityNote.toLowerCase().includes('pin'));
+    assert.ok(!guide.securityNote.includes('1234'));
     assert.ok(guide.iosNote.length > 10);
   }
 });
 
-test('buildApkWhatsAppShareText includes share page, direct APK URL, and default PIN', () => {
+test('buildApkWhatsAppShareText includes share page, direct APK URL, and no-PIN note', () => {
   const text = buildApkWhatsAppShareText('MR SOLANKI AI', 'https://mr-solanki-ai.example.com', 'gu-IN');
   assert.ok(text.includes('https://mr-solanki-ai.example.com/?apk=1'));
   assert.ok(text.includes(APK_RELEASE_DOWNLOAD_URL));
-  assert.ok(text.includes('1234'));
+  assert.ok(!text.includes('1234'));
 });

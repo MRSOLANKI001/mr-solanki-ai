@@ -15,6 +15,7 @@ import {
   Globe,
   Loader2,
   Lock,
+  Mail,
   Menu,
   Mic,
   MicOff,
@@ -59,6 +60,7 @@ import {
   saveSessions,
   saveSettings,
   shouldAutoSpeakReply,
+  shouldRequirePinOnLaunch,
 } from './utils/storage';
 import {
   buildScheduledLaunchAction,
@@ -98,10 +100,19 @@ import {
   clearGoogleAccessToken,
   formatGoogleAuthError,
   getGoogleAccessToken,
+  hasWorkspaceAccessToken,
   initGoogleAuth,
   signInWithGoogleAccount,
   signOutGoogleAccount,
+  type GoogleAuthScopeMode,
 } from './utils/googleAuth';
+import {
+  buildWorkspaceAiContext,
+  listCalendarEvents,
+  listDriveFiles,
+  listGmailMessages,
+  shouldFetchWorkspaceContext,
+} from './utils/googleWorkspace';
 import {
   appendSheetRows,
   buildSheetAiContext,
@@ -116,6 +127,7 @@ import {
   updateSheetRange,
 } from './utils/googleSheets';
 import { SheetsWorkspaceModal } from './components/SheetsWorkspaceModal';
+import { WorkspaceHubModal } from './components/WorkspaceHubModal';
 import { ExcelWorkspaceModal } from './components/ExcelWorkspaceModal';
 import {
   applyWorkbookAction,
@@ -291,7 +303,7 @@ export default function App() {
   const [isSiteModalOpen, setIsSiteModalOpen] = useState(false);
   const [isRefreshingSite, setIsRefreshingSite] = useState(false);
   const [isUnlocked, setIsUnlocked] = useState<boolean>(
-    () => launchModeRef.current.autoUnlock || loadSettings().skipPinOnLaunch
+    () => launchModeRef.current.autoUnlock || !shouldRequirePinOnLaunch(loadSettings())
   );
   const [googleUser, setGoogleUser] = useState<User | null>(null);
   const isOwner = isOwnerAccount(googleUser);
@@ -299,6 +311,7 @@ export default function App() {
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [googleTokenVersion, setGoogleTokenVersion] = useState(0);
   const [isSheetsModalOpen, setIsSheetsModalOpen] = useState(false);
+  const [isWorkspaceModalOpen, setIsWorkspaceModalOpen] = useState(false);
   const [activeSheet, setActiveSheet] = useState<ActiveGoogleSheet | null>(null);
   const [recentSheets, setRecentSheets] = useState<DriveSpreadsheetSummary[]>([]);
   const [isLoadingRecentSheets, setIsLoadingRecentSheets] = useState(false);
@@ -431,6 +444,8 @@ export default function App() {
       const params = new URLSearchParams(window.location.search);
       if (params.get('owner') === '1') {
         setIsSettingsOpen(true);
+      } else if (params.get('workspace') === '1') {
+        setIsWorkspaceModalOpen(true);
       }
     } catch {
       // Ignore URL parsing errors in restricted environments
@@ -438,6 +453,7 @@ export default function App() {
   }, []);
 
   const hasGoogleToken = googleTokenVersion >= 0 && Boolean(getGoogleAccessToken());
+  const hasWorkspaceToken = googleTokenVersion >= 0 && hasWorkspaceAccessToken();
 
   const handleSheetsAuthExpiry = useCallback((message?: string) => {
     clearGoogleAccessToken();
@@ -445,20 +461,23 @@ export default function App() {
     setSheetsError(message || 'Your Google Sheets access expired. Please sign in again.');
   }, []);
 
-  const handleGoogleSignIn = useCallback(async (includeSheetsScopes = false): Promise<void> => {
-    setIsSigningInGoogle(true);
-    setAuthNotice(null);
-    setSheetsError(null);
-    try {
-      const result = await signInWithGoogleAccount(includeSheetsScopes);
-      setGoogleUser(result.user);
-      setGoogleTokenVersion((v) => v + 1);
-    } catch (err) {
-      setAuthNotice(formatGoogleAuthError(err));
-    } finally {
-      setIsSigningInGoogle(false);
-    }
-  }, []);
+  const handleGoogleSignIn = useCallback(
+    async (scopeMode: boolean | GoogleAuthScopeMode = false): Promise<void> => {
+      setIsSigningInGoogle(true);
+      setAuthNotice(null);
+      setSheetsError(null);
+      try {
+        const result = await signInWithGoogleAccount(scopeMode);
+        setGoogleUser(result.user);
+        setGoogleTokenVersion((v) => v + 1);
+      } catch (err) {
+        setAuthNotice(formatGoogleAuthError(err));
+      } finally {
+        setIsSigningInGoogle(false);
+      }
+    },
+    []
+  );
 
   const handleGoogleSignOut = useCallback(async () => {
     try {
@@ -1222,10 +1241,12 @@ export default function App() {
           if (action.controlCommand === 'open_settings') {
             setIsSettingsOpen(true);
           } else if (action.controlCommand === 'lock_app') {
-            stopSpeaking();
-            setIsSettingsOpen(false);
-            setIsHistoryOpen(false);
-            setIsUnlocked(false);
+            if (settings.ownerPinEnabled) {
+              stopSpeaking();
+              setIsSettingsOpen(false);
+              setIsHistoryOpen(false);
+              setIsUnlocked(false);
+            }
           } else if (action.controlCommand === 'new_chat') {
             handleNewChat();
           } else if (
@@ -1260,7 +1281,7 @@ export default function App() {
         }
       }
     },
-    [handleNewChat, stopSpeaking]
+    [handleNewChat, settings.ownerPinEnabled, stopSpeaking]
   );
 
   const sendMessage = useCallback(
@@ -1463,6 +1484,28 @@ export default function App() {
         }
       };
 
+      let workspaceContextText = '';
+      if (hasWorkspaceAccessToken()) {
+        const wsIntent = shouldFetchWorkspaceContext(text);
+        const token = getGoogleAccessToken();
+        if (token && (wsIntent.gmail || wsIntent.drive || wsIntent.calendar)) {
+          try {
+            const [emails, driveFiles, calendarEvents] = await Promise.all([
+              wsIntent.gmail ? listGmailMessages(token, '', 10).catch(() => undefined) : Promise.resolve(undefined),
+              wsIntent.drive ? listDriveFiles(token, '', 15).catch(() => undefined) : Promise.resolve(undefined),
+              wsIntent.calendar ? listCalendarEvents(token, 12).catch(() => undefined) : Promise.resolve(undefined),
+            ]);
+            workspaceContextText = buildWorkspaceAiContext({
+              emails,
+              driveFiles,
+              calendarEvents,
+            });
+          } catch {
+            // Leave empty gracefully if token expired
+          }
+        }
+      }
+
       const requestBody = JSON.stringify({
         message: text,
         history: priorHistory.slice(-8),
@@ -1475,6 +1518,7 @@ export default function App() {
           : activeWorkbook
             ? { sheetContext: buildWorkbookAiContext(activeWorkbook) }
             : {}),
+        ...(workspaceContextText ? { workspaceContext: workspaceContextText } : {}),
         ...(sitePage?.isUserPasted && sitePage.url === activeSite?.url
           ? {
               userPastedText: sitePage.textContent,
@@ -2246,6 +2290,7 @@ export default function App() {
   };
 
   const handleLockApp = () => {
+    if (!settings.ownerPinEnabled) return;
     stopSpeaking();
     stopListening();
     setIsSettingsOpen(false);
@@ -2434,17 +2479,19 @@ export default function App() {
               {!isBrowserOpen && <span className="hidden sm:inline">Settings</span>}
             </button>
 
-            <button
-              type="button"
-              onClick={handleLockApp}
-              aria-label="Lock app with PIN"
-              className={`min-h-[44px] min-w-[44px] ${
-                isBrowserOpen ? 'px-0' : 'sm:px-3.5'
-              } rounded-xl border border-[#D4AF37]/25 text-[#F4DE96] hover:bg-[#13254B] flex items-center justify-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5C158]`}
-            >
-              <Lock className="w-4 h-4" aria-hidden="true" />
-              {!isBrowserOpen && <span className="hidden sm:inline">Lock</span>}
-            </button>
+            {settings.ownerPinEnabled && (
+              <button
+                type="button"
+                onClick={handleLockApp}
+                aria-label="Lock app with PIN"
+                className={`min-h-[44px] min-w-[44px] ${
+                  isBrowserOpen ? 'px-0' : 'sm:px-3.5'
+                } rounded-xl border border-[#D4AF37]/25 text-[#F4DE96] hover:bg-[#13254B] flex items-center justify-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5C158]`}
+              >
+                <Lock className="w-4 h-4" aria-hidden="true" />
+                {!isBrowserOpen && <span className="hidden sm:inline">Lock</span>}
+              </button>
+            )}
           </div>
         </header>
 
@@ -3032,6 +3079,24 @@ export default function App() {
                   <span className="hidden sm:inline">{activeWorkbook ? 'Excel On' : 'Excel'}</span>
                 </button>
 
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthNotice(null);
+                    setIsWorkspaceModalOpen(true);
+                  }}
+                  data-testid="open-workspace-hub-btn"
+                  aria-label="Connect Google Workspace (Gmail, Drive, Calendar)"
+                  className={`min-h-[36px] px-2 sm:px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5C158] ${
+                    hasWorkspaceToken
+                      ? 'bg-[#D4AF37]/25 border-[#E5C158] text-[#F4DE96]'
+                      : 'bg-[#060D1F] border-[#D4AF37]/35 text-[#F4DE96] hover:bg-[#13254B]'
+                  }`}
+                >
+                  <Mail className="w-3.5 h-3.5 text-[#E5C158]" aria-hidden="true" />
+                  <span className="hidden sm:inline">{hasWorkspaceToken ? 'Google On' : 'Google'}</span>
+                </button>
+
                 {isOwner && (
                   <button
                     type="button"
@@ -3275,6 +3340,31 @@ export default function App() {
             return res.ok;
           }}
           onClose={() => setIsSheetsModalOpen(false)}
+        />
+      )}
+
+      {/* Google Workspace Hub Modal (Gmail, Drive, Calendar, Sheets) */}
+      {isWorkspaceModalOpen && (
+        <WorkspaceHubModal
+          hasWorkspaceToken={hasWorkspaceToken}
+          userEmail={googleUser?.email}
+          isSigningIn={isSigningInGoogle}
+          authNotice={authNotice}
+          onConnectGoogleWorkspace={() => handleGoogleSignIn('workspace')}
+          onDisconnect={() => {
+            clearGoogleAccessToken();
+            setGoogleTokenVersion((v) => v + 1);
+            setActiveSheet(null);
+            setRecentSheets([]);
+          }}
+          onOpenSheetsWorkspace={() => setIsSheetsModalOpen(true)}
+          onAskAiWithContext={(prompt) => void sendMessage(prompt)}
+          onAuthExpired={(msg) => {
+            clearGoogleAccessToken();
+            setGoogleTokenVersion((v) => v + 1);
+            setAuthNotice(msg);
+          }}
+          onClose={() => setIsWorkspaceModalOpen(false)}
         />
       )}
 

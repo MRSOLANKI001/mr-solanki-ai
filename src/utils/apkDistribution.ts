@@ -49,7 +49,7 @@ export function getApkInstallGuide(language: VoiceLanguage): ApkInstallGuide {
         'Bas! Have floating AI bubble badhi apps ni upar dekhashe. Festival pramane logo ane theme automatically badlase!',
       ],
       securityNote:
-        'Note: Default PIN 1234 che. Aa v2.3.0 signed Release HTTPS-only APK che; Play Store baharni direct APK par phone security popup ek var dekhadhe che.',
+        'Direct Open: Koi PIN jaruri nathi (Owner Settings mathi jarur pade to PIN lock ON kari sake). Aa v2.3.0 signed Release HTTPS-only APK che; Play Store baharni APK par phone ek var popup dekhadhe che.',
       festivalNote:
         'Diwali, Navratri, Uttarayan, Holi, Christmas ane Tricolor icon APK ma built-in che.',
       iosNote: 'iPhone users mate "Home Screen App" tab no use karo (Android APK iPhone ma install nathi thati).',
@@ -76,7 +76,7 @@ export function getApkInstallGuide(language: VoiceLanguage): ApkInstallGuide {
         'तैयार! फ़्लोटिंग AI बबल सभी ऐप्स के ऊपर दिखेगा और त्यौहार के अनुसार थीम व आइकन अपने-आप बदलेंगे।',
       ],
       securityNote:
-        'नोट: डिफ़ॉल्ट PIN 1234 है। यह v2.3.0 signed Release HTTPS-only APK है; Play Store के बाहर की सीधी APK पर फ़ोन एक बार चेतावनी दिखाता है।',
+        'Direct Open: कोई PIN ज़रूरी नहीं है (Owner Settings से चाहे तो PIN लॉक चालू कर सकते हैं)। यह v2.3.0 signed Release HTTPS-only APK है।',
       festivalNote:
         'Diwali, Navratri, Uttarayan, Holi, Christmas और Tricolor आइकन APK में पहले से शामिल हैं।',
       iosNote: 'iPhone यूज़र "Home Screen App" टैब का उपयोग करें।',
@@ -102,7 +102,7 @@ export function getApkInstallGuide(language: VoiceLanguage): ApkInstallGuide {
       'Done! Your floating AI bubble now stays above every app, and festival themes & launcher icons switch automatically.',
     ],
     securityNote:
-      'Note: Default PIN is 1234. This is a v2.3.0 signed Release HTTPS-only APK; Android OEM scanners show a one-time notice for any app installed outside the Play Store.',
+      'Opens directly with no PIN required (the Owner can enable a launch PIN in Settings anytime). This is a v2.3.0 signed Release HTTPS-only APK.',
     festivalNote:
       'Includes 7 built-in festival launcher icons (Default, Diwali, Navratri, Uttarayan, Holi, Christmas, Tricolor).',
     iosNote: 'On iPhone/iPad, use the "Home Screen App" tab instead.',
@@ -117,7 +117,7 @@ export function buildApkWhatsAppShareText(
 ): string {
   const guideUrl = buildApkSharePageUrl(origin);
   if (language === 'gu-IN') {
-    return `${appName} — Android Floating Bubble APK download ane install guide:\n${guideUrl}\n\nDirect APK: ${APK_RELEASE_DOWNLOAD_URL}\nDefault PIN: 1234`;
+    return `${appName} — Android Floating Bubble APK download ane install guide:\n${guideUrl}\n\nDirect APK: ${APK_RELEASE_DOWNLOAD_URL}\nDirect open — koi PIN jaruri nathi!`;
   }
-  return `${appName} — Download Android Floating Bubble APK & install guide:\n${guideUrl}\n\nDirect APK: ${APK_RELEASE_DOWNLOAD_URL}\nDefault PIN: 1234`;
+  return `${appName} — Download Android Floating Bubble APK & install guide:\n${guideUrl}\n\nDirect APK: ${APK_RELEASE_DOWNLOAD_URL}\nOpens directly — no PIN required!`;
 }

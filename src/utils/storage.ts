@@ -57,7 +57,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoSpeak: false,
   autoSendVoice: true,
   wakeWordEnabled: false,
-  skipPinOnLaunch: false,
+  skipPinOnLaunch: true,
+  ownerPinEnabled: false,
   festivalMode: 'auto',
 };
 
@@ -74,6 +75,10 @@ export function shouldAutoSpeakReply(
 
 export function isFourDigitPin(pin: string): boolean {
   return /^\d{4}$/.test(pin);
+}
+
+export function shouldRequirePinOnLaunch(settings: Pick<AppSettings, 'ownerPinEnabled' | 'skipPinOnLaunch'>): boolean {
+  return settings.ownerPinEnabled === true && !settings.skipPinOnLaunch;
 }
 
 export function validatePinAttempt(attempt: string, expectedPin: string): boolean {
@@ -201,8 +206,13 @@ export function sanitizeStoredSettings(raw: unknown): AppSettings {
     typeof obj.autoSendVoice === 'boolean' ? obj.autoSendVoice : true;
   const wakeWordEnabled =
     typeof obj.wakeWordEnabled === 'boolean' ? obj.wakeWordEnabled : false;
-  const skipPinOnLaunch =
-    typeof obj.skipPinOnLaunch === 'boolean' ? obj.skipPinOnLaunch : false;
+  const ownerPinEnabled =
+    typeof obj.ownerPinEnabled === 'boolean' ? obj.ownerPinEnabled : false;
+  const skipPinOnLaunch = ownerPinEnabled
+    ? typeof obj.skipPinOnLaunch === 'boolean'
+      ? obj.skipPinOnLaunch
+      : false
+    : true;
 
   const festivalMode: FestivalMode =
     typeof obj.festivalMode === 'string' &&
@@ -219,6 +229,7 @@ export function sanitizeStoredSettings(raw: unknown): AppSettings {
     autoSendVoice,
     wakeWordEnabled,
     skipPinOnLaunch,
+    ownerPinEnabled,
     festivalMode,
   };
 }

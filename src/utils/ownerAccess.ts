@@ -36,6 +36,7 @@ export function mergeOwnerProtectedSettings(
     customLogo: previous.customLogo,
     pin: previous.pin,
     skipPinOnLaunch: previous.skipPinOnLaunch,
+    ownerPinEnabled: previous.ownerPinEnabled,
   };
 }
 

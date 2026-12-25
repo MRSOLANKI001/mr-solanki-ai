@@ -1353,6 +1353,7 @@ async function startServer() {
   const immutableGzipCache = new Map<string, { body: Buffer; contentType: string }>();
 
   app.use((req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     const isImmutableDep =
       req.url.startsWith('/node_modules/.vite/deps/') || req.url.startsWith('/assets/');
     if (isImmutableDep) {
@@ -2212,6 +2213,7 @@ async function startServer() {
       contacts?: unknown;
       activeSiteUrl?: unknown;
       sheetContext?: unknown;
+      workspaceContext?: unknown;
     };
 
     const message = typeof body.message === 'string' ? body.message.trim() : '';
@@ -2286,6 +2288,11 @@ async function startServer() {
     const rawSheetContext =
       typeof body.sheetContext === 'string' ? body.sheetContext.trim().slice(0, 16000) : '';
     const hasSheetContext = rawSheetContext.length > 0;
+    const rawWorkspaceContext =
+      typeof body.workspaceContext === 'string'
+        ? body.workspaceContext.trim().slice(0, 12000)
+        : '';
+    const hasWorkspaceContext = rawWorkspaceContext.length > 0;
 
     const includeTools = hasSiteTarget || hasSheetContext
       ? STRICT_DEVICE_ACTION_HINT.test(message)
@@ -2301,6 +2308,9 @@ async function startServer() {
         : '',
       hasSheetContext
         ? 'ACTIVE SPREADSHEET WORKSPACE RULE: The user has loaded a Google Sheet or local Excel/CSV file below under "ACTIVE GOOGLE SHEET" (check the "Source:" line if present). Answer questions, compute exact totals/averages/counts, filter/search rows, and summarize trends directly from the loaded rows in the user\'s language (never invent missing rows). If the source is a Local Excel/CSV file, never claim changes are saved to Google Sheets — edits save locally on device and can be downloaded anytime as .xlsx or .csv. Whenever the user asks to ADD rows, UPDATE/EDIT cells, or CLEAR cells in the currently open file, write a brief friendly confirmation prompt and append EXACTLY ONE fenced code block at the end of your reply:\n```sheet-action\n{"operation":"append_rows","tabName":"<ExactActiveTabName>","values":[["col1","col2"]],"summary":"Short description"}\n```\nSupported operations: "append_rows" (values: 2D array), "update_range" (range like "B2" or "A2:C2" and values: 2D array), "clear_range" (range like "B2:C5"). If the user explicitly asks for a BRAND NEW separate file/sheet instead of editing the open one, use ```create-file.'
+        : '',
+      hasWorkspaceContext
+        ? 'GOOGLE WORKSPACE LIVE CONTEXT RULE: Real Gmail emails, Google Drive files, and/or Google Calendar events fetched live with the user\'s permission are provided below under "GOOGLE WORKSPACE CONTEXT". Answer directly using only those real items in the user\'s language; never invent missing emails, files, or meetings.'
         : '',
       'Only call search_web if the user explicitly asks to open Google search. For all questions (gold/silver/petrol price, weather, cricket score, news, currency, crypto, dates, facts), answer directly in the chat.',
       includeTools
@@ -2323,6 +2333,7 @@ async function startServer() {
       targetSiteUrl,
       messageHadExplicitUrl: Boolean(messageSiteUrl),
       sheetContext: rawSheetContext,
+      workspaceContext: rawWorkspaceContext,
     } as const;
   }
 
@@ -2333,6 +2344,7 @@ async function startServer() {
     targetSiteUrl: string | null;
     messageHadExplicitUrl: boolean;
     sheetContext?: string;
+    workspaceContext?: string;
   }): Promise<{
     contextBlocks: string[];
     sources: LiveSource[];
@@ -2494,6 +2506,12 @@ async function startServer() {
     if (parsed.sheetContext) {
       contextBlocks.push(
         `=== ACTIVE GOOGLE SHEET ===\n${parsed.sheetContext}\n=== END ACTIVE GOOGLE SHEET ===`
+      );
+    }
+
+    if (parsed.workspaceContext) {
+      contextBlocks.push(
+        `=== GOOGLE WORKSPACE CONTEXT ===\n${parsed.workspaceContext}\n=== END GOOGLE WORKSPACE CONTEXT ===`
       );
     }
 

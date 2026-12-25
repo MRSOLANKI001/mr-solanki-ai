@@ -17,6 +17,7 @@ const baseSettings: AppSettings = {
   autoSendVoice: true,
   wakeWordEnabled: false,
   skipPinOnLaunch: false,
+  ownerPinEnabled: false,
 };
 
 test('isOwnerAccount allows verified owner email regardless of casing or spaces', () => {
@@ -52,6 +53,7 @@ test('mergeOwnerProtectedSettings locks branding and PIN for non-owners while al
     autoSendVoice: false,
     wakeWordEnabled: true,
     skipPinOnLaunch: true,
+    ownerPinEnabled: true,
   };
 
   const result = mergeOwnerProtectedSettings(baseSettings, attempted, false);
@@ -59,6 +61,7 @@ test('mergeOwnerProtectedSettings locks branding and PIN for non-owners while al
   assert.equal(result.customLogo, 'data:image/png;base64,ownerlogo');
   assert.equal(result.pin, '4321');
   assert.equal(result.skipPinOnLaunch, false);
+  assert.equal(result.ownerPinEnabled, false);
   assert.equal(result.language, 'en-US');
   assert.equal(result.autoSpeak, false);
   assert.equal(result.autoSendVoice, false);
@@ -74,7 +77,8 @@ test('mergeOwnerProtectedSettings allows verified owner to update all fields', (
     autoSpeak: false,
     autoSendVoice: true,
     wakeWordEnabled: true,
-    skipPinOnLaunch: true,
+    skipPinOnLaunch: false,
+    ownerPinEnabled: true,
   };
 
   assert.deepEqual(mergeOwnerProtectedSettings(baseSettings, updated, true), updated);
