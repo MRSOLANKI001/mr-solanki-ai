@@ -1,12 +1,9 @@
 {
-  "projectId": "single-bruin-p4flp",
-  "appId": "1:869239682438:web:da7ef2131d9d6d61f7a807",
-  "apiKey": "AIzaSyBiGwyPXH748JmeSSNET9vV-fFM2uT_ZvY",
-  "authDomain": "single-bruin-p4flp.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-mrsolankiai-a709e825-e8e4-4832-9bc1-0a3d46c7ce9a",
-  "storageBucket": "single-bruin-p4flp.firebasestorage.app",
-  "messagingSenderId": "869239682438",
-  "measurementId": "",
-  "oAuthClientId": "869239682438-rn85qp1r20brld5lkfhkai3s9aqr3298.apps.googleusercontent.com",
-  "recaptchaSiteKey": ""
+  "projectId": "mr-solanki-ai",
+  "appId": "1:896354763658:web:c9bb41af8b102b73497e73",
+  "apiKey": "AIzaSyAQwbFUlfYnvUYqnBjzlEssXhIE1eePLKk",
+  "authDomain": "mr-solanki-ai.firebaseapp.com",
+  "storageBucket": "mr-solanki-ai.firebasestorage.app",
+  "messagingSenderId": "896354763658",
+  "measurementId": "G-QKTC384F61"
 }
