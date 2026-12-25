@@ -127,6 +127,18 @@ import {
   triggerWorkbookFileDownload,
   type LocalWorkbook,
 } from './utils/excelWorkbook';
+import {
+  buildWorkbookFromSpec,
+  exportWorkbookToCsvText,
+  loadActiveWorkbookId,
+  loadSavedWorkbooks,
+  parseCreateFileFromReply,
+  saveActiveWorkbookId,
+  saveWorkbooksList,
+  stripStreamingCreateFile,
+  upsertSavedWorkbook,
+} from './utils/createdFileAction';
+import type { CreatedFileAttachment } from './types/chat';
 import { FloatingSideAi } from './components/FloatingSideAi';
 import {
   buildPipWindowCss,
@@ -294,7 +306,17 @@ export default function App() {
   const [sheetsError, setSheetsError] = useState<string | null>(null);
   const [sheetsNotice, setSheetsNotice] = useState<string | null>(null);
   const [isExcelModalOpen, setIsExcelModalOpen] = useState(false);
-  const [activeWorkbook, setActiveWorkbook] = useState<LocalWorkbook | null>(null);
+  const [savedWorkbooks, setSavedWorkbooks] = useState<LocalWorkbook[]>(() =>
+    loadSavedWorkbooks()
+  );
+  const savedWorkbooksRef = useRef<LocalWorkbook[]>(savedWorkbooks);
+  savedWorkbooksRef.current = savedWorkbooks;
+  const [activeWorkbook, setActiveWorkbook] = useState<LocalWorkbook | null>(() => {
+    const initialList = loadSavedWorkbooks();
+    const activeId = loadActiveWorkbookId();
+    if (!activeId) return null;
+    return initialList.find((w) => w.id === activeId) ?? null;
+  });
   const activeWorkbookRef = useRef<LocalWorkbook | null>(null);
   activeWorkbookRef.current = activeWorkbook;
   const [sessions, setSessions] = useState<ChatSession[]>(() => {
@@ -549,6 +571,84 @@ export default function App() {
     [handleLoadRecentSheets, handleSheetsAuthExpiry]
   );
 
+  const persistWorkbook = useCallback((workbook: LocalWorkbook, makeActive = true) => {
+    const nextList = upsertSavedWorkbook(savedWorkbooksRef.current, workbook);
+    savedWorkbooksRef.current = nextList;
+    setSavedWorkbooks(nextList);
+    saveWorkbooksList(nextList);
+    if (makeActive) {
+      activeWorkbookRef.current = workbook;
+      setActiveWorkbook(workbook);
+      saveActiveWorkbookId(workbook.id);
+    }
+  }, []);
+
+  const clearActiveWorkbook = useCallback(() => {
+    activeWorkbookRef.current = null;
+    setActiveWorkbook(null);
+    saveActiveWorkbookId(null);
+  }, []);
+
+  const findWorkbookById = useCallback((workbookId: string): LocalWorkbook | null => {
+    if (activeWorkbookRef.current?.id === workbookId) {
+      return activeWorkbookRef.current;
+    }
+    return savedWorkbooksRef.current.find((w) => w.id === workbookId) ?? null;
+  }, []);
+
+  const handleDownloadWorkbookXlsx = useCallback(
+    (workbookId: string) => {
+      const target = findWorkbookById(workbookId);
+      if (!target) return;
+      const bytes = exportWorkbookToXlsxBytes(target);
+      triggerWorkbookFileDownload(
+        bytes,
+        `${getDownloadBaseName(target.fileName)}.xlsx`,
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      );
+    },
+    [findWorkbookById]
+  );
+
+  const handleDownloadWorkbookCsv = useCallback(
+    (workbookId: string) => {
+      const target = findWorkbookById(workbookId);
+      if (!target) return;
+      const csv = exportWorkbookToCsvText(target);
+      triggerWorkbookFileDownload(
+        csv,
+        `${getDownloadBaseName(target.fileName)}.csv`,
+        'text/csv;charset=utf-8'
+      );
+    },
+    [findWorkbookById]
+  );
+
+  const handleOpenSavedWorkbook = useCallback(
+    (workbookId: string) => {
+      const target = findWorkbookById(workbookId);
+      if (!target) return;
+      setActiveSheet(null);
+      activeWorkbookRef.current = target;
+      setActiveWorkbook(target);
+      saveActiveWorkbookId(target.id);
+      setIsExcelModalOpen(true);
+    },
+    [findWorkbookById]
+  );
+
+  const handleDeleteSavedWorkbook = useCallback((workbookId: string) => {
+    const nextList = savedWorkbooksRef.current.filter((w) => w.id !== workbookId);
+    savedWorkbooksRef.current = nextList;
+    setSavedWorkbooks(nextList);
+    saveWorkbooksList(nextList);
+    if (activeWorkbookRef.current?.id === workbookId) {
+      activeWorkbookRef.current = null;
+      setActiveWorkbook(null);
+      saveActiveWorkbookId(null);
+    }
+  }, []);
+
   const applyLocalWorkbookMutation = useCallback(
     (action: PendingSheetAction): { ok: boolean; error?: string } => {
       const current = activeWorkbookRef.current;
@@ -557,8 +657,7 @@ export default function App() {
       }
       try {
         const updated = applyWorkbookAction(current, action);
-        activeWorkbookRef.current = updated;
-        setActiveWorkbook(updated);
+        persistWorkbook(updated, true);
         return { ok: true };
       } catch (err) {
         return {
@@ -567,7 +666,7 @@ export default function App() {
         };
       }
     },
-    []
+    [persistWorkbook]
   );
 
   const executeSheetMutation = useCallback(
@@ -1261,10 +1360,13 @@ export default function App() {
       // Layer 1: Instant multilingual local command engine (skip when working on a website/URL
       // or when an active Google Sheet or local Excel/CSV file is being queried/edited)
       const isLikelySheetPrompt =
-        hasActiveSpreadsheet &&
-        /(?:sheet|excel|csv|xlsx|file|download|row|cell|column|total|sum|avg|average|count|filter|add|update|edit|clear|delete|table|ગુગલ શીટ|શીટ|એક્સેલ|शीट|एक्सेल|रो)/i.test(
+        /(?:sheet|excel|csv|xlsx|spreadsheet|register|hisab|kharcha|expense\s*sheet|budget|salary\s*sheet|attendance|marksheet|invoice|bill\s*sheet|price\s*list|customer\s*list|ગુગલ શીટ|શીટ|એક્સેલ|હિસાબ|ખર્ચ|બિલ|યાદી|शीट|एक्सेल|हिसाब|खर्च|बिल|लिस्ट)/i.test(
           text
-        );
+        ) ||
+        (hasActiveSpreadsheet &&
+          /(?:file|download|row|cell|column|total|sum|avg|average|count|filter|add|update|edit|clear|delete|table|रो)/i.test(
+            text
+          ));
       if (!useSiteAgent && !isLikelySheetPrompt) {
         const localCommand = parseLocalVoiceCommand(text, contacts, langToUse);
         if (localCommand && !(hasActiveSpreadsheet && localCommand.action.type === 'add_note')) {
@@ -1308,7 +1410,8 @@ export default function App() {
         action?: AssistantAction,
         isError = false,
         sources?: LiveSource[],
-        sheetAction?: PendingSheetAction
+        sheetAction?: PendingSheetAction,
+        createdFile?: CreatedFileAttachment
       ) => {
         if (!hasInsertedAssistant) {
           hasInsertedAssistant = true;
@@ -1324,6 +1427,7 @@ export default function App() {
             ...(sheetAction
               ? { sheetAction, sheetActionStatus: 'pending' as const }
               : {}),
+            ...(createdFile ? { createdFile } : {}),
           };
           const updatedInsert = sessionsRef.current.map((s) =>
             s.id === sessionId ? appendMessageToSession(s, nextMsg) : s
@@ -1347,6 +1451,7 @@ export default function App() {
                           ...(sheetAction
                             ? { sheetAction, sheetActionStatus: 'pending' as const }
                             : {}),
+                          ...(createdFile ? { createdFile } : {}),
                         }
                       : m
                   ),
@@ -1425,7 +1530,19 @@ export default function App() {
           }
           let finalFbReply = streamedText || fbData.action?.label || 'Done.';
           let fbSheetProposal: PendingSheetAction | undefined;
-          if (activeSpreadsheetMeta && fbData.reply) {
+          let fbCreatedFile: CreatedFileAttachment | undefined;
+          if (fbData.reply) {
+            const parsedCreate = parseCreateFileFromReply(fbData.reply);
+            if (parsedCreate.spec) {
+              const built = buildWorkbookFromSpec(parsedCreate.spec);
+              setActiveSheet(null);
+              persistWorkbook(built.workbook, true);
+              fbCreatedFile = built.attachment;
+              finalFbReply = parsedCreate.cleanReply || built.attachment.summary;
+              streamedText = finalFbReply;
+            }
+          }
+          if (!fbCreatedFile && activeSpreadsheetMeta && fbData.reply) {
             const parsedSheet = parseSheetActionFromReply(fbData.reply, activeSpreadsheetMeta);
             finalFbReply = parsedSheet.cleanReply || finalFbReply;
             fbSheetProposal = parsedSheet.proposal;
@@ -1436,7 +1553,8 @@ export default function App() {
             streamedAction,
             false,
             streamedSources,
-            fbSheetProposal
+            fbSheetProposal,
+            fbCreatedFile
           );
           if (fbData.action) {
             executeAssistantAction(fbData.action, initiatedByVoice);
@@ -1577,9 +1695,11 @@ export default function App() {
               if (useSiteAgent) {
                 setAgentReply(streamedText);
               }
-              const displayStreamText = hasActiveSpreadsheet
-                ? stripStreamingSheetAction(streamedText)
-                : streamedText;
+              const displayStreamText = stripStreamingCreateFile(
+                hasActiveSpreadsheet
+                  ? stripStreamingSheetAction(streamedText)
+                  : streamedText
+              );
               upsertAssistantMessage(displayStreamText, streamedAction, false, streamedSources);
               scrollToBottom(true);
             }
@@ -1611,11 +1731,37 @@ export default function App() {
 
         let resolvedReply = (streamedText.trim() || fallbackActionReply.trim());
         let sheetProposal: PendingSheetAction | undefined;
-        if (activeSpreadsheetMeta && streamedText.trim()) {
-          const parsedSheet = parseSheetActionFromReply(streamedText, activeSpreadsheetMeta);
-          resolvedReply = parsedSheet.cleanReply || resolvedReply;
-          sheetProposal = parsedSheet.proposal;
-          upsertAssistantMessage(resolvedReply, streamedAction, false, streamedSources, sheetProposal);
+        let createdFileAttachment: CreatedFileAttachment | undefined;
+        if (streamedText.trim()) {
+          const parsedCreate = parseCreateFileFromReply(streamedText);
+          if (parsedCreate.spec) {
+            const built = buildWorkbookFromSpec(parsedCreate.spec);
+            setActiveSheet(null);
+            persistWorkbook(built.workbook, true);
+            createdFileAttachment = built.attachment;
+            resolvedReply = parsedCreate.cleanReply || built.attachment.summary;
+            upsertAssistantMessage(
+              resolvedReply,
+              streamedAction,
+              false,
+              streamedSources,
+              undefined,
+              createdFileAttachment
+            );
+          } else if (activeSpreadsheetMeta) {
+            const parsedSheet = parseSheetActionFromReply(streamedText, activeSpreadsheetMeta);
+            resolvedReply = parsedSheet.cleanReply || resolvedReply;
+            sheetProposal = parsedSheet.proposal;
+            upsertAssistantMessage(
+              resolvedReply,
+              streamedAction,
+              false,
+              streamedSources,
+              sheetProposal
+            );
+          } else if (!hasInsertedAssistant && resolvedReply) {
+            upsertAssistantMessage(resolvedReply, streamedAction, false, streamedSources);
+          }
         } else if (!hasInsertedAssistant && resolvedReply) {
           upsertAssistantMessage(resolvedReply, streamedAction, false, streamedSources);
         }
@@ -1657,6 +1803,7 @@ export default function App() {
       contacts,
       executeAssistantAction,
       isSending,
+      persistWorkbook,
       pushBrowserPage,
       registerActiveSite,
       scrollToBottom,
@@ -2482,6 +2629,9 @@ export default function App() {
                     onOpenSchedules={() => setIsScheduleModalOpen(true)}
                     onConfirmSheetAction={(id, act) => void handleConfirmChatSheetAction(id, act)}
                     onCancelSheetAction={handleCancelChatSheetAction}
+                    onDownloadCreatedFileXlsx={handleDownloadWorkbookXlsx}
+                    onDownloadCreatedFileCsv={handleDownloadWorkbookCsv}
+                    onOpenCreatedFile={handleOpenSavedWorkbook}
                   />
                 ))}
 
@@ -2829,10 +2979,7 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      activeWorkbookRef.current = null;
-                      setActiveWorkbook(null);
-                    }}
+                    onClick={clearActiveWorkbook}
                     aria-label="Close Excel or CSV file"
                     className="min-h-[34px] min-w-[34px] rounded-lg text-[#94A3B8] hover:text-white hover:bg-[#14274E] flex items-center justify-center"
                   >
@@ -3135,30 +3282,25 @@ export default function App() {
       {isExcelModalOpen && (
         <ExcelWorkspaceModal
           activeWorkbook={activeWorkbook}
+          savedWorkbooks={savedWorkbooks}
+          onSelectSavedWorkbook={handleOpenSavedWorkbook}
+          onDeleteSavedWorkbook={handleDeleteSavedWorkbook}
           onLoadWorkbook={(wb) => {
             setActiveSheet(null);
-            activeWorkbookRef.current = wb;
-            setActiveWorkbook(wb);
+            persistWorkbook(wb, true);
           }}
           onCreateBlankWorkbook={(fileName) => {
             const wb = createBlankWorkbook(fileName);
             setActiveSheet(null);
-            activeWorkbookRef.current = wb;
-            setActiveWorkbook(wb);
+            persistWorkbook(wb, true);
           }}
           onSwitchTab={(tabName) => {
-            setActiveWorkbook((prev) => {
-              if (!prev) return prev;
-              const updated = { ...prev, activeTab: tabName };
-              activeWorkbookRef.current = updated;
-              return updated;
-            });
+            const current = activeWorkbookRef.current;
+            if (!current) return;
+            persistWorkbook({ ...current, activeTab: tabName }, true);
           }}
           onApplyAction={applyLocalWorkbookMutation}
-          onCloseWorkbook={() => {
-            activeWorkbookRef.current = null;
-            setActiveWorkbook(null);
-          }}
+          onCloseWorkbook={clearActiveWorkbook}
           onRunQuickPrompt={(prompt) => {
             setIsExcelModalOpen(false);
             void sendMessage(prompt);

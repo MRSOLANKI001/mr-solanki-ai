@@ -3,6 +3,7 @@ import type {
   AssistantAction,
   ChatMessage,
   ChatSession,
+  CreatedFileAttachment,
   LanguageOption,
   SavedContact,
   SavedNote,
@@ -249,6 +250,31 @@ export function sanitizeStoredSessions(raw: unknown): ChatSession[] {
             ? (m.action as AssistantAction)
             : undefined;
 
+        const rawFile = m.createdFile as Record<string, unknown> | undefined;
+        const createdFile: CreatedFileAttachment | undefined =
+          rawFile &&
+          typeof rawFile === 'object' &&
+          typeof rawFile.workbookId === 'string' &&
+          typeof rawFile.fileName === 'string' &&
+          typeof rawFile.sheetName === 'string' &&
+          typeof rawFile.rowCount === 'number' &&
+          typeof rawFile.colCount === 'number' &&
+          Array.isArray(rawFile.previewRows)
+            ? {
+                workbookId: rawFile.workbookId,
+                fileName: rawFile.fileName,
+                sheetName: rawFile.sheetName,
+                rowCount: rawFile.rowCount,
+                colCount: rawFile.colCount,
+                summary: typeof rawFile.summary === 'string' ? rawFile.summary : rawFile.fileName,
+                previewRows: rawFile.previewRows
+                  .filter((r): r is unknown[] => Array.isArray(r))
+                  .slice(0, 6)
+                  .map((r) => r.slice(0, 10).map((cell) => String(cell ?? ''))),
+                savedLocal: true,
+              }
+            : undefined;
+
         messages.push({
           id: m.id,
           role: m.role,
@@ -260,6 +286,7 @@ export function sanitizeStoredSessions(raw: unknown): ChatSession[] {
               : undefined,
           isError: Boolean(m.isError),
           action,
+          ...(createdFile ? { createdFile } : {}),
           sources: Array.isArray(m.sources)
             ? m.sources.filter(
                 (src): src is { title: string; url: string; source?: string } =>

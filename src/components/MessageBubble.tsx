@@ -5,6 +5,7 @@ import {
   Check,
   ContactRound,
   Copy,
+  Download,
   ExternalLink,
   FileSpreadsheet,
   Loader2,
@@ -52,6 +53,9 @@ interface MessageBubbleProps {
   onOpenSchedules?: () => void;
   onConfirmSheetAction?: (messageId: string, action: PendingSheetAction) => void;
   onCancelSheetAction?: (messageId: string) => void;
+  onDownloadCreatedFileXlsx?: (workbookId: string) => void;
+  onDownloadCreatedFileCsv?: (workbookId: string) => void;
+  onOpenCreatedFile?: (workbookId: string) => void;
 }
 
 function renderInlineFormatting(text: string): ReactNode[] {
@@ -185,6 +189,9 @@ export const MessageBubble = memo(function MessageBubble({
   onOpenSchedules,
   onConfirmSheetAction,
   onCancelSheetAction,
+  onDownloadCreatedFileXlsx,
+  onDownloadCreatedFileCsv,
+  onOpenCreatedFile,
 }: MessageBubbleProps) {
   const [copied, setCopied] = useState(false);
   const [inlinePhone, setInlinePhone] = useState('');
@@ -517,6 +524,101 @@ export const MessageBubble = memo(function MessageBubble({
                 </div>
               )}
             </div>
+            );
+          })()}
+
+          {/* Created & Stored File Card (Instant Live Excel / CSV Creation) */}
+          {!message.isError && message.createdFile && (() => {
+            const file = message.createdFile;
+            const previewHeader = file.previewRows[0] ?? [];
+            const previewBody = file.previewRows.slice(1);
+            return (
+              <div
+                className="mt-3 rounded-xl bg-[#060D1F] border border-[#D4AF37]/45 p-3 space-y-2.5"
+                data-testid="created-file-card"
+              >
+                <div className="flex items-start gap-2.5">
+                  <div className="w-9 h-9 rounded-lg bg-[#14274E] border border-[#D4AF37]/35 flex items-center justify-center shrink-0 mt-0.5">
+                    <FileSpreadsheet className="w-4 h-4 text-[#E5C158]" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold text-[#F4DE96] truncate">
+                      {file.fileName}
+                    </p>
+                    <p className="text-[11px] text-emerald-300/95 inline-flex items-center gap-1 mt-0.5">
+                      <Check className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span className="tabular-nums">
+                        Saved locally · {file.rowCount} rows × {file.colCount} cols
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                {previewHeader.length > 0 && (
+                  <div className="rounded-lg bg-[#0B152C] border border-[#1E325D] overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-[11px]">
+                      <thead>
+                        <tr className="bg-[#102041]/80 text-[#F4DE96]">
+                          {previewHeader.slice(0, 6).map((cell, cIdx) => (
+                            <th
+                              key={cIdx}
+                              className="px-2.5 py-1.5 font-semibold border-b border-r border-[#1E325D] whitespace-nowrap last:border-r-0"
+                            >
+                              {cell}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      {previewBody.length > 0 && (
+                        <tbody>
+                          {previewBody.map((row, rIdx) => (
+                            <tr key={rIdx} className="text-[#CBD5E1]">
+                              {previewHeader.slice(0, 6).map((_, cIdx) => (
+                                <td
+                                  key={cIdx}
+                                  className="px-2.5 py-1 border-b border-r border-[#1E325D]/60 whitespace-nowrap last:border-r-0 max-w-[140px] truncate"
+                                >
+                                  {row[cIdx] ?? ''}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      )}
+                    </table>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="created-file-download-xlsx"
+                    onClick={() => onDownloadCreatedFileXlsx?.(file.workbookId)}
+                    className="min-h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#E5C158] text-[#060D1F] text-xs font-semibold hover:brightness-105 inline-flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Download .xlsx</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="created-file-download-csv"
+                    onClick={() => onDownloadCreatedFileCsv?.(file.workbookId)}
+                    className="min-h-[38px] px-3 rounded-xl bg-[#13254B] border border-[#D4AF37]/35 text-xs font-semibold text-[#F4DE96] hover:bg-[#193262] inline-flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="created-file-open"
+                    onClick={() => onOpenCreatedFile?.(file.workbookId)}
+                    className="min-h-[38px] px-3 rounded-xl border border-[#24396B] text-xs font-medium text-[#CBD5E1] hover:text-[#F4DE96] hover:border-[#D4AF37]/40 inline-flex items-center gap-1.5"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Open & Edit</span>
+                  </button>
+                </div>
+              </div>
             );
           })()}
 

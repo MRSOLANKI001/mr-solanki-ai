@@ -26,6 +26,9 @@ import {
 
 interface ExcelWorkspaceModalProps {
   activeWorkbook: LocalWorkbook | null;
+  savedWorkbooks?: LocalWorkbook[];
+  onSelectSavedWorkbook?: (workbookId: string) => void;
+  onDeleteSavedWorkbook?: (workbookId: string) => void;
   onLoadWorkbook: (workbook: LocalWorkbook) => void;
   onCreateBlankWorkbook: (fileName: string) => void;
   onSwitchTab: (tabName: string) => void;
@@ -39,6 +42,9 @@ const PREVIEW_ROW_LIMIT = 150;
 
 export function ExcelWorkspaceModal({
   activeWorkbook,
+  savedWorkbooks = [],
+  onSelectSavedWorkbook,
+  onDeleteSavedWorkbook,
   onLoadWorkbook,
   onCreateBlankWorkbook,
   onSwitchTab,
@@ -386,6 +392,59 @@ export function ExcelWorkspaceModal({
                   </button>
                 </div>
               </form>
+
+              {/* Stored Local Files Switcher */}
+              {savedWorkbooks.length > 0 && (
+                <div
+                  className="rounded-2xl bg-[#060D1F] border border-[#1E325D] p-4 space-y-2.5"
+                  data-testid="excel-saved-files-list"
+                >
+                  <p className="text-xs font-semibold text-[#F4DE96]">
+                    Saved Files on this Device ({savedWorkbooks.length})
+                  </p>
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                    {savedWorkbooks.map((wb) => {
+                      const rowCount =
+                        wb.sheets.find((s) => s.name === wb.activeTab)?.rows.length ?? 0;
+                      return (
+                        <div
+                          key={wb.id}
+                          className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0B152C] border border-[#1E325D]"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => onSelectSavedWorkbook?.(wb.id)}
+                            className="flex items-center gap-2 min-w-0 flex-1 text-left"
+                          >
+                            <FileSpreadsheet
+                              className="w-4 h-4 text-[#E5C158] shrink-0"
+                              aria-hidden="true"
+                            />
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-[#F4F6FA] truncate">
+                                {wb.fileName}
+                              </p>
+                              <p className="text-[11px] text-[#94A3B8] tabular-nums">
+                                {rowCount} rows
+                              </p>
+                            </div>
+                          </button>
+                          {onDeleteSavedWorkbook && (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteSavedWorkbook(wb.id)}
+                              aria-label={`Delete ${wb.fileName}`}
+                              className="min-h-[34px] min-w-[34px] rounded-lg text-[#94A3B8] hover:text-rose-300 hover:bg-rose-950/40 flex items-center justify-center shrink-0"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="space-y-3.5">
@@ -442,6 +501,32 @@ export function ExcelWorkspaceModal({
                   </button>
                 </div>
               </div>
+
+              {/* Quick Saved Files Switcher when multiple files are stored */}
+              {savedWorkbooks.length > 1 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                  <span className="text-[11px] text-[#94A3B8] whitespace-nowrap shrink-0 mr-1">
+                    Saved:
+                  </span>
+                  {savedWorkbooks.map((wb) => {
+                    const isCurrent = wb.id === activeWorkbook.id;
+                    return (
+                      <button
+                        key={wb.id}
+                        type="button"
+                        onClick={() => onSelectSavedWorkbook?.(wb.id)}
+                        className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-medium whitespace-nowrap shrink-0 border transition-colors ${
+                          isCurrent
+                            ? 'bg-[#14274E] border-[#D4AF37]/60 text-[#F4DE96]'
+                            : 'bg-[#060D1F] border-[#1E325D] text-[#CBD5E1] hover:text-[#F4DE96]'
+                        }`}
+                      >
+                        {wb.fileName}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               {/* Multi-Sheet Tab Switcher */}
               {activeWorkbook.sheets.length > 1 && (

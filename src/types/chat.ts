@@ -142,6 +142,17 @@ export interface PendingSheetAction {
 
 export type SheetActionStatus = 'pending' | 'applying' | 'applied' | 'cancelled' | 'error';
 
+export interface CreatedFileAttachment {
+  workbookId: string;
+  fileName: string;
+  sheetName: string;
+  rowCount: number;
+  colCount: number;
+  summary: string;
+  previewRows: string[][];
+  savedLocal: true;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -154,6 +165,7 @@ export interface ChatMessage {
   sheetAction?: PendingSheetAction;
   sheetActionStatus?: SheetActionStatus;
   sheetActionError?: string;
+  createdFile?: CreatedFileAttachment;
 }
 
 export interface ChatSession {
